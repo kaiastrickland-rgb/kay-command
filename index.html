@@ -1666,6 +1666,15 @@ function atRisk(t){if(t.is_done)return false;const txt=`${t.name} ${t.details||'
 function projectFor(t){return state.projects.find(p=>p.id===t.project_id)}
 function isClosedProject(p){return /^(closed|complete|completed|archived)$/i.test(String(p?.status||''))}
 function isActiveTask(t){return !t.is_done && !isClosedProject(projectFor(t))}
+function isActionCenterTask(t){
+ if(!isActiveTask(t))return false;
+ const details=String(t.details||'');
+ const fromMeeting=/^\s*(?:verified fieldy meeting action\b|meeting action\s*:)/i.test(details) ||
+   /\b(?:meeting_id|action_id)\s*[:=]\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(details);
+ // Personal Action Center must not show a third party's imported meeting commitment.
+ // Project views and the meeting's own action register continue to show it.
+ return !fromMeeting||/^(?:kay|kaia|(?:kay|kaia) strickland)$/i.test(String(t.owner||'').trim());
+}
 function setGreeting(){const h=new Date().getHours();$('greeting').textContent=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, Kay.`;}
 let authBooting=true;
 const TRUSTED_DEVICE_CODE_KEY='kay-command-device-code-v1';
@@ -2367,7 +2376,7 @@ function renderBriefs(){
    return `${y}-${m}-${day}`;
  })();
 
- const openTasks=(state.tasks||[]).filter(isActiveTask);
+ const openTasks=(state.tasks||[]).filter(isActionCenterTask);
  const overdue=openTasks.filter(t=>t.due_date && t.due_date<todayStr);
  const dueToday=openTasks.filter(t=>t.due_date===todayStr);
  const upcoming=openTasks.filter(t=>t.due_date && t.due_date>todayStr)
@@ -2477,7 +2486,7 @@ function renderBriefs(){
 }
 
 function renderActions(){
- const rows=state.tasks.filter(isActiveTask);$('openCount').textContent=`${rows.length} OPEN`;
+ const rows=state.tasks.filter(isActionCenterTask);$('openCount').textContent=`${rows.length} OPEN`;
  $('actionList').innerHTML=rows.length?rows.map(t=>{const p=projectFor(t);return `<div class="actionRow" data-id="${t.id}"><div class="pin">📌</div><div><div class="actionName">${esc(t.name)}</div><div class="actionMeta">${esc(p?.name||p?.title||'Kay')}${t.due_date?` · due ${fmtDate(t.due_date)}`:''}</div></div></div>`}).join(''):'<div class="cardSub">No open actions.</div>';
  document.querySelectorAll('.actionRow').forEach(x=>x.onclick=()=>openTask(x.dataset.id));
  const queued=(state.fieldyQueue||[]).filter(x=>x.status==='received').length, review=(state.fieldyQueue||[]).filter(x=>x.status==='needs_review').length;
@@ -2957,7 +2966,7 @@ function projectPlanInfo(projectId){
 }
 
 function openAllActionTasks(){
- const rows=(state.tasks||[]).filter(isActiveTask);
+ const rows=(state.tasks||[]).filter(isActionCenterTask);
  $('fullListLabel').textContent='ACTION CENTER';
  $('fullListTitle').textContent='All open tasks';
  $('fullListMeta').textContent=`${rows.length} open task${rows.length===1?'':'s'}`;
