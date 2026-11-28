@@ -83,12 +83,29 @@ test('owner-only handler returns private details; the public response never incl
   assert.match((await ev({details:'1'})).description,/Arrival: 6:15/);
 });
 
-test('rendered event details show labeled notes and escape embedded markup',async()=>{
-  const ui=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  const src=ui.slice(ui.indexOf('function calendarDetailMarkup'),ui.indexOf('function renderCalendar'));
-  const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-  const [e]=parseCalendarData(fixture,'Work',true);
-  const html=vm.runInNewContext(src+';calendarDetailMarkup(event)',{event:e,esc});
-  for(const wanted of ['Wear:</strong> blue','Bring:</strong> sample document','Arrival / prep:</strong> 6:15','Parking:</strong> Lot B','America/New_York','Test only','&lt;img'])assert.ok(html.includes(wanted),wanted);
-  assert.ok(!html.includes('<img'));
+
+function eventUi(ui,script,extra={}){
+ const src=ui.slice(ui.indexOf('const eventFieldDefs='),ui.indexOf('let lastCalendarEventRow'));
+ assert.ok(src.length>100);
+ const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ return vm.runInNewContext(src+';'+script,{esc,...extra});
+}
+test('large event card splits confirmed fields from additional notes and escapes markup',async()=>{
+ const ui=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const [event]=parseCalendarData(fixture,'Work',true);
+ const html=eventUi(ui,'calendarSheetMarkup(event,calendarEventFields(event))',{event});
+ for(const value of ['What to wear</dt><dd>blue','What to bring</dt><dd>sample document','Arrival & prep</dt><dd>6:15','Parking & entry</dt><dd>Lot B','6:30 PM','7:00 PM','&lt;img'])assert.ok(html.includes(value),value);
+ assert.equal(html.match(/sample document/g).length,1);
+ assert.ok(!html.includes('<img'));
+ assert.match(ui,/<dialog id="calendarEventDialog"[\s\S]*?aria-label="Close event details"/);
+ assert.ok(ui.includes('aria-haspopup="dialog"'));
+});
+test('birthday gets cake, emerald attire sets accent, and floating time remains unverified',async()=>{
+ const ui=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const event={title:'TEST ONLY | Birthday',description:'KAY SMART EVENT\nWear: Emerald green\nBring: Water',start:'2026-11-30T18:30:00',end:'2026-11-30T19:00:00',source:'iCloud'};
+ const look=JSON.parse(eventUi(ui,'JSON.stringify(calendarEventLook(event,calendarEventFields(event)))',{event}));
+ assert.deepEqual(look,{icon:'🎂',label:'Birthday',theme:'emerald',test:true});
+ assert.match(eventUi(ui,'calendarEventWhen(event)',{event}),/time zone unverified/);
+ const ordinary={title:'Example birthday',start:'2026-12-05',all_day:true,source:'Google Calendar'};
+ assert.match(eventUi(ui,'calendarEventWhen(event)',{event:ordinary}),/All day/);
 });
