@@ -2754,7 +2754,11 @@ function renderInbox(){
 async function loadICloudEvents(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
  try{
-   const r=await fetch('/api/icloud-calendar?days=7',{cache:'no-store',signal:controller.signal});
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw new Error('Sign in to view iCloud calendar details.');
+   const r=await fetch('/api/icloud-calendar?days=7&details=1',{
+     cache:'no-store',signal:controller.signal,headers:{Authorization:'Bearer '+session.access_token}
+   });
    const data=await r.json().catch(()=>({}));
    if(!r.ok)throw new Error(data.error||'iCloud calendar temporarily unavailable');
    state.icloudEvents=Array.isArray(data.events)?data.events:[];
@@ -2802,6 +2806,21 @@ function renderCountdownStrip(){
  el.innerHTML=visible.length?visible.map(x=>'<div class="countdownItem"><div class="countdownNum">'+x.days+'</div><div class="countdownText"><div class="countdownName">'+esc(x.name)+'</div><div class="countdownDate">'+fmtDate(x.date)+'</div></div></div>').join(''):'<div class="cardSub">No active projects currently have a future target date.</div>';
 }
 
+function calendarDetailMarkup(e){
+ const note=String(e.description||'').trim();
+ const fields=[['Wear',e.what_to_wear,/^\s*(?:what to wear|wear|dress code|attire)\s*:\s*(.+)$/im],['Bring',e.what_to_bring,/^\s*(?:what to bring|bring)\s*:\s*(.+)$/im],['Arrival / prep',e.what_to_do,/^\s*(?:what to do|do|arrival|arrive|arrival instructions|prep)\s*:\s*(.+)$/im],['Parking',null,/^\s*parking\s*:\s*(.+)$/im]];
+ const rows=fields.map(([label,existing,re])=>{
+   const supplied=String(existing||'').trim();
+   const value=(supplied&&!/^(not supplied|unknown|not specified)$/i.test(supplied)?supplied:note.match(re)?.[1])||'';
+   return value?'<div><strong>'+label+':</strong> '+esc(value)+'</div>':'';
+ }).join('');
+ const unzoned=e.source==='iCloud'&&!e.all_day&&!e.timezone;
+ const timezone=e.timezone?'<div><strong>Source time zone:</strong> '+esc(e.timezone)+'</div>':(unzoned?'<div>Source time zone not verified.</div>':'');
+ const place=e.location?'<div><strong>Location:</strong> '+esc(e.location)+'</div>':'';
+ const test=/^TEST ONLY\b/i.test(String(e.title||''));
+ if(!note&&!rows&&!timezone&&!place&&!test)return '';
+ return '<details class="calendarEventMeta"><summary>'+(test?'Test only · Event details':'Event details')+'</summary>'+place+timezone+rows+(note?'<div style="white-space:pre-wrap"><strong>Calendar notes:</strong> '+esc(note)+'</div>':'')+'</details>';
+}
 function renderCalendar(){
  const c=source('Calendar'),d=(c&&typeof c.details==='object')?c.details:{};
  const googleEvents=Array.isArray(d.events)?d.events:[];
@@ -2826,7 +2845,7 @@ function renderCalendar(){
      const time=allDay?'All day':dt.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
      const title=e.title||e.summary||'Untitled event';
      const meta=[e.calendar,e.source].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' · ');
-     return '<div class="calendarEvent"><div class="calendarEventTime">'+esc(time)+'</div><div><div class="calendarEventTitle">'+esc(title)+'</div>'+(meta?'<div class="calendarEventMeta">'+esc(meta)+'</div>':'')+'</div></div>';
+     return '<div class="calendarEvent"><div class="calendarEventTime">'+esc(time)+'</div><div><div class="calendarEventTitle">'+esc(title)+'</div>'+(meta?'<div class="calendarEventMeta">'+esc(meta)+'</div>':'')+calendarDetailMarkup(e)+'</div></div>';
    }).join('')+'</div>').join('');
  }else{
    const fallback=d.summary||d.message||(state.icloudStatus==='not-connected'?'Google Calendar has no events in the synced window. iCloud is not connected yet.':'No active events in the current synced window.');

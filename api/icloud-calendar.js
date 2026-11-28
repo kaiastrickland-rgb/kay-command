@@ -69,7 +69,7 @@ function parseIcsDate(raw,params=''){
 function unescapeIcs(v=''){
   return v.replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
 }
-function parseCalendarData(ics,calendarName){
+export function parseCalendarData(ics,calendarName,includeDetails=false){
   const unfolded=icsUnfold(xmlDecode(ics));
   const blocks=unfolded.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g)||[];
   return blocks.map(block=>{
@@ -79,15 +79,66 @@ function parseCalendarData(ics,calendarName){
     const location=unescapeIcs(icsVal(lines,'LOCATION').value);
     const ds=icsVal(lines,'DTSTART'),de=icsVal(lines,'DTEND');
     const start=parseIcsDate(ds.value,ds.params),end=parseIcsDate(de.value,de.params);
-    return {id:uid||summary+'|'+start.iso,title:summary,start:start.iso,end:end.iso,all_day:start.allDay,location,calendar:calendarName||'iCloud',source:'iCloud'};
+    const event={id:uid||summary+'|'+start.iso,title:summary,start:start.iso,end:end.iso,all_day:start.allDay,location,calendar:calendarName||'iCloud',source:'iCloud'};
+    if(!includeDetails)return event;
+    const when=calendarTime(ds.value,ds.params),until=calendarTime(de.value,de.params);
+    return {...event,start:when.iso,end:until.iso,timezone:when.timezone,end_timezone:until.timezone,
+      description:calendarNotes(icsVal(lines,'DESCRIPTION').value)};
+
   }).filter(x=>x.start);
+}
+// No authenticated calendar content may be returned to the legacy summary caller.
+async function ownerCalendarSession(req){
+  const token=/^Bearer\s+(\S+)$/i.exec(req.headers?.authorization||'')?.[1];
+  const {SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,KAY_USER_ID}=process.env;
+  if(!token||!SUPABASE_URL||!SUPABASE_SERVICE_ROLE_KEY||!KAY_USER_ID)return false;
+  try{
+    const r=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/user',{
+      headers:{apikey:SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+token},
+      signal:AbortSignal.timeout(4000)
+    });
+    if(!r.ok)return false;
+    const user=await r.json();
+    return user?.id===KAY_USER_ID&&!!user.email_confirmed_at;
+  }catch{return false;}
+}
+function calendarTime(raw,params){
+  const basic=parseIcsDate(raw,params);
+  if(!basic.iso||basic.allDay)return {...basic,timezone:null};
+  if(/^\d{8}T\d{6}Z$/.test(raw))return {...basic,timezone:'UTC'};
+  const zone=/(?:^|;)TZID=(?:"([^"]+)"|([^;]+))/i.exec(params);
+  const timezone=zone?.[1]||zone?.[2];
+  if(!timezone||!/^\d{8}T\d{6}$/.test(raw))return {...basic,timezone:null};
+  try{
+    const f=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    const wall=t=>{
+      const fields=Object.fromEntries(f.formatToParts(t).map(({type,value})=>[type,value]));
+      return Date.UTC(+fields.year,+fields.month-1,+fields.day,+fields.hour,+fields.minute,+fields.second);
+    };
+    const target=Date.parse(basic.iso+'Z');
+    const sample=[target-86400000,target,target+86400000];
+    const candidates=[...new Set(sample.map(t=>target-(wall(t)-t)))].filter(t=>wall(t)===target);
+    // A floating, skipped, or ambiguous time must not silently become a definitive instant.
+    if(candidates.length!==1)return {...basic,timezone:null};
+    return {...basic,iso:new Date(candidates[0]).toISOString(),timezone};
+  }catch{return {...basic,timezone:null};}
+}
+function calendarNotes(value){
+  return value.replace(/\\([nN,;\\])/g,(_,ch)=>/[nN]/.test(ch)?'\n':ch);
 }
 function compactUtc(d){
   return d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
 }
 
 export default async function handler(req,res){
-  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Cache-Control','private, no-store');
+  if(req.method!=='GET'){
+    res.setHeader('Allow','GET');
+    return res.status(405).json({error:'Method not allowed'});
+  }
+  const includeDetails=req.query?.details==='1';
+  if(includeDetails&&!(await ownerCalendarSession(req)))return res.status(401).json({error:'Sign in to view calendar details.'});
+
   if(!authHeader())return res.status(503).json({configured:false,error:'iCloud Calendar is not connected yet.'});
   try{
     const now=new Date();
@@ -131,7 +182,7 @@ export default async function handler(req,res){
           '</c:calendar-query>'
       });
       const dataBlocks=[...report.matchAll(/<[^>]*calendar-data[^>]*>([\s\S]*?)<\/[^>]*calendar-data>/gi)];
-      dataBlocks.forEach(m=>{events.push(...parseCalendarData(m[1],cal.name))});
+      dataBlocks.forEach(m=>{events.push(...parseCalendarData(m[1],cal.name,includeDetails))});
     }
 
     const seen=new Set();
@@ -140,7 +191,7 @@ export default async function handler(req,res){
       if(seen.has(k))return false;seen.add(k);return true;
     }).sort((a,b)=>String(a.start).localeCompare(String(b.start)));
 
-    return res.status(200).json({configured:true,account:process.env.ICLOUD_APPLE_ID,events});
+    return res.status(200).json({configured:true,events});
   }catch(error){
     return res.status(500).json({configured:true,error:error?.message||'Unable to read iCloud Calendar.',events:[]});
   }
