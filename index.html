@@ -64,6 +64,48 @@ button,input,textarea{font:inherit} button{cursor:pointer}
 .calendarEventTime{font-size:10px;font-weight:900;color:#d9e9f1;line-height:1.25}
 .calendarEventTitle{font-size:11px;font-weight:850;line-height:1.3;color:#f4f8fa}
 .calendarEventMeta{font-size:9px;color:var(--muted);margin-top:2px;line-height:1.25}
+
+.calendarEvent{width:100%;color:inherit;text-align:left;font:inherit;cursor:pointer;grid-template-columns:74px minmax(0,1fr) 20px;min-height:56px;align-items:center;padding:10px 11px}
+.calendarEvent:hover{background:#122532;border-color:#507487}
+.calendarEvent:focus-visible,.calendarEventDialog button:focus-visible,.eventSheetNotes summary:focus-visible{outline:2px solid #95e6ff;outline-offset:3px}
+.calendarEventTime{font-size:12px}
+.calendarEventTitle{font-size:14px;display:block;overflow-wrap:anywhere}
+.calendarEventMeta{font-size:11px;display:block;color:#b5ccd7}
+.calendarEventChevron{color:#a4c9d7;font-size:23px;text-align:right}
+.calendarEventDialog{--sheetAccent:#9ae5ff;--sheetTint:#173041;--sheetStroke:#31576c;--sheetHero:#123145;position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(670px,calc(100% - 28px));max-width:none;max-height:min(86vh,830px);max-height:min(86dvh,830px);padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--sheetStroke);border-radius:24px;background:#0d1b25;color:#f5f9fb;box-shadow:0 24px 75px #02080edc;font-family:inherit}
+.calendarEventDialog::backdrop{background:#030a12cc}
+body:has(.calendarEventDialog[open]){overflow:hidden}
+.calendarEventDialog[data-event-theme=emerald]{--sheetAccent:#a8f4ce;--sheetTint:#17392e;--sheetStroke:#487e69;--sheetHero:#143b30}
+.calendarEventDialog[data-event-theme=birthday]{--sheetAccent:#ffd1e4;--sheetTint:#42283e;--sheetStroke:#835773;--sheetHero:#482944}
+.calendarEventDialog[data-event-theme=purple]{--sheetAccent:#eed8ff;--sheetTint:#342745;--sheetStroke:#6f608d;--sheetHero:#38294d}
+.calendarEventDialog[data-event-theme=gold]{--sheetAccent:#ffe0a2;--sheetTint:#453825;--sheetStroke:#80673d;--sheetHero:#493824}
+.eventSheetHero{background:linear-gradient(135deg,var(--sheetHero),#101e2a 90%);padding:22px 24px 23px;border-bottom:1px solid var(--sheetStroke)}
+.eventSheetTop{display:flex;align-items:center;gap:11px;padding-right:52px;margin-bottom:11px;min-height:42px}
+.eventSheetEmblem{display:grid;place-items:center;width:45px;height:45px;font-size:25px;border-radius:15px;background:var(--sheetTint);border:1px solid var(--sheetStroke);flex:none}
+.eventSheetType{color:var(--sheetAccent);font-size:12px;font-weight:850;letter-spacing:.11em;text-transform:uppercase}
+.eventSheetTest{display:inline-block;margin-top:5px;background:#463323;color:#ffe2a1;border:1px solid #896b40;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:850;letter-spacing:.09em}
+.eventSheetClose{position:absolute;top:16px;right:16px;width:44px;height:44px;background:#0c1721;color:#fff;border:1px solid var(--sheetStroke);border-radius:50%;font-size:24px;line-height:1;cursor:pointer}
+.eventSheetTitle{font-size:clamp(25px,6vw,37px);font-weight:860;line-height:1.12;letter-spacing:-.03em;margin:0 0 7px;overflow-wrap:anywhere}
+.eventSheetSource{font-size:14px;line-height:1.4;color:#c6d8df;margin:0;overflow-wrap:anywhere}
+.eventSheetBody{padding:17px 21px 23px}
+.eventSheetGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.eventSheetTest[hidden]{display:none}
+.eventSheetField{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:1px 9px;align-items:start;padding:13px;border:1px solid #35505d;border-radius:15px;background:#12242f}
+.eventSheetField[data-field=wear],.eventSheetField[data-field=bring]{border-color:var(--sheetStroke);background:var(--sheetTint)}
+.eventSheetFieldIcon{position:absolute;left:13px;top:12px;font-size:21px;line-height:1.25}
+.eventSheetField dt{grid-column:2;color:var(--sheetAccent);font-size:12px;font-weight:850;line-height:1.35;letter-spacing:.09em;text-transform:uppercase}
+.eventSheetField dd{grid-column:2;color:#f6fbff;font-size:17px;font-weight:650;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line;margin:3px 0 0}
+.eventSheetNotes{margin-top:12px;padding:12px 14px;background:#13252f;border:1px solid #35505d;border-radius:15px}
+.eventSheetNotes summary{cursor:pointer;color:#d6ecf5;font-size:15px;font-weight:760;line-height:1.6}
+.eventSheetNotes p{margin:8px 0 0;color:#edf6ff;font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:560px){
+ .calendarEventDialog{width:calc(100% - 16px);max-height:90vh;max-height:90dvh;border-radius:20px}
+ .eventSheetGrid{grid-template-columns:minmax(0,1fr)}
+ .eventSheetHero{padding:17px 16px 18px}.eventSheetBody{padding:12px 12px 16px}
+ .eventSheetClose{top:13px;right:13px}.eventSheetField{padding:11px 12px}
+}
+@media(max-width:360px){.calendarEvent{grid-template-columns:64px minmax(0,1fr) 13px;gap:6px;padding:9px}.calendarEventTitle{font-size:13px}}
+
 .calendarEmpty{font-size:12px;color:var(--muted);padding:8px 3px}
 .heroBody{padding:0 20px 18px;height:232px;overflow:auto}
 .heroGreeting{font-size:38px;line-height:1.08;font-weight:950;letter-spacing:-.035em;margin:4px 0 10px}
@@ -1270,6 +1312,20 @@ body.resumeTileOpen{overflow:hidden}
  </div>
 </div>
 
+
+
+<dialog id="calendarEventDialog" class="calendarEventDialog" aria-labelledby="calendarEventDialogTitle" aria-describedby="calendarEventDialogSource">
+ <div class="eventSheetHero">
+  <form method="dialog"><button type="submit" id="calendarEventClose" class="eventSheetClose" aria-label="Close event details" autofocus>×</button></form>
+  <div class="eventSheetTop">
+   <span id="calendarEventEmblem" class="eventSheetEmblem" aria-hidden="true">📅</span>
+   <div><div id="calendarEventType" class="eventSheetType">Calendar event</div><span id="calendarEventTest" class="eventSheetTest" hidden>TEST ONLY</span></div>
+  </div>
+  <h2 id="calendarEventDialogTitle" class="eventSheetTitle"></h2>
+  <p id="calendarEventDialogSource" class="eventSheetSource"></p>
+ </div>
+ <div class="eventSheetBody" id="calendarEventDialogBody"></div>
+</dialog>
 
 <div id="fullListModal" class="modal">
  <div class="modalBox fullListBox">
@@ -2922,21 +2978,106 @@ function renderCountdownStrip(){
  el.innerHTML=visible.length?visible.map(x=>'<div class="countdownItem"><div class="countdownNum">'+x.days+'</div><div class="countdownText"><div class="countdownName">'+esc(x.name)+'</div><div class="countdownDate">'+fmtDate(x.date)+'</div></div></div>').join(''):'<div class="cardSub">No active projects currently have a future target date.</div>';
 }
 
-function calendarDetailMarkup(e){
- const note=String(e.description||'').trim();
- const fields=[['Wear',e.what_to_wear,/^\s*(?:what to wear|wear|dress code|attire)\s*:\s*(.+)$/im],['Bring',e.what_to_bring,/^\s*(?:what to bring|bring)\s*:\s*(.+)$/im],['Arrival / prep',e.what_to_do,/^\s*(?:what to do|do|arrival|arrive|arrival instructions|prep)\s*:\s*(.+)$/im],['Parking',null,/^\s*parking\s*:\s*(.+)$/im]];
- const rows=fields.map(([label,existing,re])=>{
-   const supplied=String(existing||'').trim();
-   const value=(supplied&&!/^(not supplied|unknown|not specified)$/i.test(supplied)?supplied:note.match(re)?.[1])||'';
-   return value?'<div><strong>'+label+':</strong> '+esc(value)+'</div>':'';
- }).join('');
- const unzoned=e.source==='iCloud'&&!e.all_day&&!e.timezone;
- const timezone=e.timezone?'<div><strong>Source time zone:</strong> '+esc(e.timezone)+'</div>':(unzoned?'<div>Source time zone not verified.</div>':'');
- const place=e.location?'<div><strong>Location:</strong> '+esc(e.location)+'</div>':'';
- const test=/^TEST ONLY\b/i.test(String(e.title||''));
- if(!note&&!rows&&!timezone&&!place&&!test)return '';
- return '<details class="calendarEventMeta"><summary>'+(test?'Test only · Event details':'Event details')+'</summary>'+place+timezone+rows+(note?'<div style="white-space:pre-wrap"><strong>Calendar notes:</strong> '+esc(note)+'</div>':'')+'</details>';
+
+const eventFieldDefs=[
+ ['where','📍','Where',/^(?:where|location|venue)$/i,'location'],
+ ['wear','👕','What to wear',/^(?:what to wear|wear|dress code|attire)$/i,'what_to_wear'],
+ ['bring','🎒','What to bring',/^(?:what to bring|bring|items to bring)$/i,'what_to_bring'],
+ ['arrival','⏰','Arrival & prep',/^(?:what to do|do|arrive|arrival|arrival instructions|prep|preparation)$/i,'what_to_do'],
+ ['parking','🅿️','Parking & entry',/^(?:parking|entry|parking and entry|parking & entry)$/i,'parking'],
+ ['rsvp','✉️','RSVP',/^rsvp(?: by| deadline)?$/i,'rsvp'],
+];
+function calendarEventFields(e){
+ const values=Object.fromEntries(eventFieldDefs.map(([key])=>[key,[]])),notes=[];
+ const useful=v=>typeof v==='string'&&v.trim()&&!/^(?:unknown|not supplied|not specified|not provided|n\/a)$/i.test(v.trim());
+ const norm=v=>v.trim().replace(/\s+/g,' ').replace(/[.!]+$/,'').toLowerCase();
+ let lastKey=null;
+ for(const line of String(e.description||'').split(/\r?\n/)){
+  const clean=line.trim();
+  if(!clean||/^KAY SMART EVENT$/i.test(clean)){lastKey=null;continue;}
+  if(/^\s+/.test(line)&&lastKey&&!/^.{1,35}:\s/.test(clean)){
+   const value=values[lastKey];value[value.length-1]+=' '+clean;continue;
+  }
+  const parts=/^([^:]{1,40}):\s*(.+)$/.exec(clean);
+  const field=parts&&eventFieldDefs.find(f=>f[3].test(parts[1].trim()));
+  if(field&&useful(parts[2])){
+   lastKey=field[0];
+   if(!values[lastKey].some(v=>norm(v)===norm(parts[2])))values[lastKey].push(parts[2].trim());
+  }else{lastKey=null;if(!field)notes.push(clean);}
+ }
+ for(const [key,,,,prop] of eventFieldDefs){
+  const value=e[prop];
+  if(!useful(value))continue;
+  const clean=value.trim(),n=norm(clean);
+  if(!values[key].some(v=>norm(v)===n || (key==='where'&&norm(v).includes(n))))values[key].unshift(clean);
+ }
+ return {values,notes:notes.join('\n')};
 }
+function calendarEventLook(e,fields){
+ const title=String(e.title||e.summary||'');
+ const type=(title+' '+[e.event_type,e.category,e.event_category].filter(Boolean).join(' ')).toLowerCase();
+ const dress=fields.values.wear.join(' ');
+ const kind=/\b(?:birthday|bday)\b/.test(type)?['🎂','Birthday','birthday']:
+  /\b(?:rehearsal|practice)\b/.test(type)?['🎭','Rehearsal','purple']:
+  /\b(?:appointment|checkup|dentist)\b/.test(type)?['🗓️','Appointment','purple']:
+  /\b(?:flight|travel|train departure)\b/.test(type)?['✈️','Travel','gold']:
+  /\b(?:deadline|due)\b/.test(type)?['⏳','Deadline','gold']:
+  /\b(?:meeting|review|sync)\b/.test(type)?['📋','Meeting','default']:['📅','Calendar event','default'];
+ const theme=/\b(?:emerald|forest green|green)\b/i.test(dress)?'emerald':
+  /\b(?:gold|amber)\b/i.test(dress)?'gold':
+  /\b(?:plum|purple|lavender)\b/i.test(dress)?'purple':kind[2];
+ return {icon:kind[0],label:kind[1],theme,test:/^TEST ONLY\b/i.test(title)};
+}
+function calendarEventWhen(e){
+ const raw=String(e.start||''),end=String(e.end||'');
+ const allDay=e.all_day||/^\d{4}-\d{2}-\d{2}$/.test(raw);
+ const from=new Date(allDay?raw.slice(0,10)+'T12:00:00':raw);
+ if(!Number.isFinite(from.valueOf()))return 'Date and time not supplied';
+ if(allDay)return from.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})+' · All day';
+ const to=new Date(end),hasEnd=Number.isFinite(to.valueOf())&&to>from;
+ if(e.source==='iCloud'&&!e.timezone&&/^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d$/.test(raw))
+  return raw.slice(0,10)+' · '+raw.slice(11,16)+(hasEnd?' – '+end.slice(11,16):'')+'\nSource time zone unverified';
+ let zone=e.timezone||undefined;
+ try{if(zone)new Intl.DateTimeFormat(undefined,{timeZone:zone});}catch{zone=undefined;}
+ const day=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:zone});
+ const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:zone});
+ const shortZone=zone?new Intl.DateTimeFormat(undefined,{timeZone:zone,timeZoneName:'short'}).formatToParts(from).find(p=>p.type==='timeZoneName')?.value:null;
+ const date=day.format(from),endDate=hasEnd?day.format(to):date;
+ return date+' · '+clock.format(from)+(hasEnd?' – '+(endDate===date?'':endDate+', ')+clock.format(to):'')+(shortZone?' '+shortZone:'');
+}
+function calendarSheetMarkup(e,fields){
+ const entries=[['when','🗓️','When',calendarEventWhen(e)],
+  ...eventFieldDefs.map(([key,icon,label])=>[key,icon,label,fields.values[key].join('\n')])];
+ const body=entries.filter(row=>row[3]).map(([key,icon,label,value])=>
+  '<div class="eventSheetField" data-field="'+key+'"><dt><span class="eventSheetFieldIcon" aria-hidden="true">'+icon+'</span>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
+ const notes=fields.notes?'<details class="eventSheetNotes"><summary>More notes</summary><p>'+esc(fields.notes)+'</p></details>':'';
+ return '<dl class="eventSheetGrid">'+body+'</dl>'+notes;
+}
+let lastCalendarEventRow=null;
+function openCalendarEventDetails(e,row){
+ const dialog=$('calendarEventDialog'),fields=calendarEventFields(e),look=calendarEventLook(e,fields);
+ dialog.dataset.eventTheme=look.theme;
+ $('calendarEventEmblem').textContent=look.icon;
+ $('calendarEventType').textContent=look.label;
+ $('calendarEventTest').hidden=!look.test;
+ const raw=String(e.title||e.summary||'Untitled event');
+ $('calendarEventDialogTitle').textContent=look.test?raw.replace(/^TEST ONLY\s*[\|:–—-]?\s*/i,'').replace(/\s*\|\s*KSE-\d+\s*$/i,'')||raw:raw;
+ $('calendarEventDialogSource').textContent=[...new Set([e.calendar,e.source].filter(Boolean))].join(' · ')||'Calendar';
+ $('calendarEventDialogBody').innerHTML=calendarSheetMarkup(e,fields);
+ lastCalendarEventRow=row;
+ if(!dialog.open){dialog.showModal();dialog.scrollTop=0;}
+}
+$('calendarEventDialog').addEventListener('click',e=>{
+ if(e.target!==e.currentTarget)return;
+ const rect=e.currentTarget.getBoundingClientRect();
+ if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)e.currentTarget.close();
+});
+$('calendarEventDialog').addEventListener('close',()=>{
+ $('calendarEventDialogBody').replaceChildren();
+ if(lastCalendarEventRow?.isConnected)lastCalendarEventRow.focus({preventScroll:true});
+ else $('calendarText')?.querySelector('button[data-event-row]')?.focus({preventScroll:true});
+ lastCalendarEventRow=null;
+});
 function renderCalendar(){
  const c=source('Calendar'),d=(c&&typeof c.details==='object')?c.details:{};
  const googleEvents=Array.isArray(d.events)?d.events:[];
@@ -2948,20 +3089,26 @@ function renderCalendar(){
  const googleFresh=sourceFreshness('Calendar',180),googleLive=googleFresh.current,iCloudLive=state.icloudStatus==='connected';
  $('calendarBadge').textContent=googleLive&&iCloudLive?'GOOGLE + ICLOUD':googleLive?'GOOGLE LIVE':iCloudLive?'ICLOUD LIVE':'STALE';
  const box=$('calendarText');
+ box.onclick=click=>{
+  const row=click.target.closest('button[data-event-row]');if(!row||!box.contains(row))return;
+  const event=events[Number(row.dataset.eventRow)];if(!event)return;
+  click.stopPropagation();openCalendarEventDetails(event,row);
+ };
  if(events.length){
    const groups=new Map();
-   events.forEach(e=>{
+   events.forEach((e,index)=>{
      const raw=String(e.start||''),allDay=e.all_day||/^\d{4}-\d{2}-\d{2}$/.test(raw);
      const dt=new Date(allDay?raw+'T12:00:00':raw);
      const dayKey=dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
      if(!groups.has(dayKey))groups.set(dayKey,[]);
-     groups.get(dayKey).push({e,dt,allDay});
+     groups.get(dayKey).push({e,dt,allDay,index});
    });
-   box.innerHTML=[...groups.entries()].map(([day,rows])=>'<div class="calendarDayGroup"><div class="calendarDayLabel">'+esc(day)+'</div>'+rows.map(({e,dt,allDay})=>{
+   box.innerHTML=[...groups.entries()].map(([day,rows])=>'<div class="calendarDayGroup"><div class="calendarDayLabel">'+esc(day)+'</div>'+rows.map(({e,dt,allDay,index})=>{
      const time=allDay?'All day':dt.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
      const title=e.title||e.summary||'Untitled event';
      const meta=[e.calendar,e.source].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' · ');
-     return '<div class="calendarEvent"><div class="calendarEventTime">'+esc(time)+'</div><div><div class="calendarEventTitle">'+esc(title)+'</div>'+(meta?'<div class="calendarEventMeta">'+esc(meta)+'</div>':'')+calendarDetailMarkup(e)+'</div></div>';
+     const look=calendarEventLook(e,calendarEventFields(e));
+     return '<button type="button" class="calendarEvent" data-event-row="'+index+'" aria-haspopup="dialog"><span class="calendarEventTime">'+esc(time)+'</span><span><span class="calendarEventTitle"><span aria-hidden="true">'+look.icon+'</span> '+esc(title)+'</span>'+(meta?'<span class="calendarEventMeta">'+esc(meta)+'</span>':'')+'</span><span class="calendarEventChevron" aria-hidden="true">›</span></button>';
    }).join('')+'</div>').join('');
  }else{
    const fallback=d.summary||d.message||(state.icloudStatus==='not-connected'?'Google Calendar has no events in the synced window. iCloud is not connected yet.':'No active events in the current synced window.');
@@ -3773,10 +3920,10 @@ function installDashboardCardExpansion(){
   });
  });
  document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&expandedDashboardCard&&!document.querySelector('.modal.show')){e.preventDefault();closeDashboardCard();}
+  if(e.key==='Escape'&&expandedDashboardCard&&!document.querySelector('.modal.show,.calendarEventDialog[open]')){e.preventDefault();closeDashboardCard();}
  });
  document.addEventListener('click',e=>{
-  if(expandedDashboardCard&&!expandedDashboardCard.contains(e.target)&&!e.target.closest('.modal.show,.resumeTileExpanded'))closeDashboardCard();
+  if(expandedDashboardCard&&!expandedDashboardCard.contains(e.target)&&!e.target.closest('.modal.show,.resumeTileExpanded,.calendarEventDialog'))closeDashboardCard();
  });
 }
 installDashboardCardExpansion();
