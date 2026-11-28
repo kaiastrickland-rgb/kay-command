@@ -794,6 +794,7 @@ body.resumeTileOpen{overflow:hidden}
       </div>
       <div class="topActions">
         <button id="refreshBtn" class="btn" title="Reload all dashboard data and request upstream source synchronization">↻ Refresh All</button>
+        <button id="approveBrowserBtn" class="btn" type="button">🖥 Approve a Browser</button>
         <button id="setupPasskeyBtn" class="btn" type="button" title="Set up a passkey that can sync across your devices">🔐 Save Passkey</button><button id="signOutBtn" class="btn">Sign out</button>
       </div>
     </div>
@@ -1309,12 +1310,22 @@ body.resumeTileOpen{overflow:hidden}
  </div>
 </div>
 
+<dialog id="browserApprovalDialog" aria-labelledby="browserApprovalHeading" style="width:min(92vw,500px);max-height:85dvh;padding:20px;background:#10212b;color:#f1f5f9;border:1px solid #375463;border-radius:16px">
+ <h2 id="browserApprovalHeading">Approve a Browser</h2>
+ <p id="browserApprovalStatus" role="status" aria-live="polite"></p>
+ <div id="browserApprovalList"></div>
+ <button type="button" class="btn" id="refreshBrowserApprovals">Check again</button>
+ <form method="dialog" style="display:inline"><button class="btn" type="submit">Close</button></form>
+</dialog>
+
 <div id="authModal" class="auth">
  <div class="authBox">
   <div class="sectionLabel">KAY COMMAND ACCESS</div>
   <h2>Welcome back</h2>
   <p class="cardSub">Recognized browsers open automatically. On a new device or a separate in-app browser, use your synced passkey. No recurring email links.</p>
-  <button id="passkeySignInBtn" class="btn primary" type="button" style="width:100%">🔐 Continue with Face ID / Passkey</button>
+  <button id="requestBrowserApprovalBtn" class="btn primary" type="button" style="width:100%;margin-bottom:8px">🖥 Request Dashboard Approval</button>
+ <p id="browserPairStatus" role="status" aria-live="polite"></p>
+ <button id="passkeySignInBtn" class="btn primary" type="button" style="width:100%">🔐 Continue with Face ID / Passkey</button>
   <details style="margin-top:18px;border:1px solid #294957;border-radius:12px;padding:12px">
    <summary style="cursor:pointer;font-weight:800">First-time setup or use my private code</summary>
    <p class="cardSub">Enter your existing private access code once on this browser. It will be remembered here unless browser storage is cleared.</p>
@@ -1761,6 +1772,92 @@ renderDailyPleasures();
    $('authModal').classList.add('show');
  }
 }
+
+// Pair only the browser that requested access, using Kay's existing signed-in session.
+const approvalPost=async(action,id,token)=>{
+ const res=await fetch('/api/browser-approval',{
+  method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+  body:JSON.stringify({action,id}),signal:AbortSignal.timeout(12000)
+ });
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||'Browser approval is unavailable.');
+ return data;
+};
+const approvalDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+$('requestBrowserApprovalBtn').onclick=async()=>{
+ const button=$('requestBrowserApprovalBtn'),status=$('browserPairStatus');
+ button.disabled=true;
+ try{
+  const request=await approvalPost('start');
+  status.textContent='Browser '+request.label+' • On your signed-in Kay Command dashboard, tap Approve a Browser and choose this matching label. No need to enter it anywhere.';
+  // Also bound by server expiry. Use local elapsed time to tolerate a wrong device clock.
+  const deadline=Date.now()+300000;
+  while(Date.now()<deadline){
+   await approvalDelay(4000);
+   if(state.user)return;
+   const result=await approvalPost('check',request.id);
+   if(result.status==='pending')continue;
+   if(result.status!=='approved'||!result.token_hash)throw new Error('Approval could not be verified.');
+   const {data,error}=await supabase.auth.verifyOtp({type:'magiclink',token_hash:result.token_hash});
+   if(error||!data?.session||!applySignedInSession(data.session))throw new Error('Could not finish signing in. Start a new request.');
+   status.textContent='Browser approved.';
+   await loadAll();
+   return;
+  }
+  status.textContent='Request expired. Tap Request Dashboard Approval again when ready.';
+ }catch(error){status.textContent=error.message||'Browser approval is unavailable.';}
+ finally{button.disabled=false;}
+};
+async function ownerApprovalPost(action,id){
+ const {data,error}=await supabase.auth.getSession();
+ if(error||!data?.session?.access_token)throw new Error('Open your signed-in Kay Command dashboard to continue.');
+ return approvalPost(action,id,data.session.access_token);
+}
+async function showBrowserApprovals(){
+ const list=$('browserApprovalList'),status=$('browserApprovalStatus');
+ list.replaceChildren();
+ status.textContent='Checking for requests…';
+ $('refreshBrowserApprovals').disabled=true;
+ try{
+  const {pending}=await ownerApprovalPost('list');
+  if(!pending.length){
+   status.textContent='No pending requests. On the new browser, tap Request Dashboard Approval, then tap Check again here.';
+   return;
+  }
+  status.textContent='Approve only the label you see on the browser you just requested. This gives that browser access to your private dashboard.';
+  for(const item of pending){
+   const row=document.createElement('div');
+   row.style='margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+   const label=document.createElement('strong');
+   label.textContent='Browser '+item.label;
+   row.append(label);
+   const buttons=[];
+   for(const [action,text] of [['approve','Approve'],['deny','Decline']]){
+    const btn=document.createElement('button');
+    btn.className='btn'+(action==='approve'?' primary':'');
+    btn.type='button';
+    btn.textContent=text;
+    btn.setAttribute('aria-label',text+' browser '+item.label);
+    btn.onclick=async()=>{
+     buttons.forEach(b=>{b.disabled=true;});
+     try{
+      await ownerApprovalPost(action,item.id);
+      row.remove();
+      status.textContent=action==='approve'?'Browser '+item.label+' approved. It should open in a few seconds.':'Browser '+item.label+' declined.';
+     }catch(error){status.textContent=error.message||'Could not update the request.';buttons.forEach(b=>{b.disabled=false;});}
+    };
+    buttons.push(btn);row.append(btn);
+   }
+   list.append(row);
+  }
+ }catch(error){status.textContent=error.message||'Could not load requests.';}
+ finally{$('refreshBrowserApprovals').disabled=false;}
+}
+$('approveBrowserBtn').onclick=()=>{
+ const dialog=$('browserApprovalDialog');
+ if(!dialog.open){dialog.showModal();void showBrowserApprovals();}
+};
+$('refreshBrowserApprovals').onclick=()=>void showBrowserApprovals();
 
 async function signInWithSyncedPasskey(){
  const btn=$('passkeySignInBtn');const status=$('authMsg');
