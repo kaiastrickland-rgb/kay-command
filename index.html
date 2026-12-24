@@ -820,6 +820,35 @@ body.resumeTileOpen{overflow:hidden}
 
 .resumeRetargetBtn{margin-top:8px!important;border:1px solid #477b9a!important;border-radius:10px!important;background:#142e3c!important;color:#cee7f5!important;padding:9px 13px!important;font-size:12px!important;font-weight:800}
 
+
+/* KC-07-UI-01 — neutral seven-category preview, using Meeting Library colors and icons. */
+.myMeetingsPanel .meetingPreview{padding:0 20px 20px}
+.myMeetingsPanel .meetingPreviewBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:3px 0 14px}
+.myMeetingsPanel .meetingPreviewBar .cardSub{font-size:11px;color:#9bb2bf}
+.myMeetingsPanel .meetingLibraryLink{margin:0;text-decoration:none;white-space:nowrap;font-size:11px;min-height:34px;display:inline-flex;align-items:center}
+.myMeetingsPanel .meetingCategoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.myMeetingsPanel .meetingCategoryTile{--meeting-accent:#45d9ff;position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:122px;text-decoration:none;color:#f5f7fa;background:#0b1720;border:1px solid #284653;border-radius:13px;padding:13px 14px 12px 17px;overflow:hidden;transition:border-color .15s ease,transform .15s ease}
+.myMeetingsPanel .meetingCategoryTile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--meeting-accent)}
+.myMeetingsPanel .meetingCategoryTile:hover,.myMeetingsPanel .meetingCategoryTile:focus-visible{border-color:var(--meeting-accent);outline:2px solid var(--meeting-accent);outline-offset:1px;transform:translateY(-1px)}
+.myMeetingsPanel .meetingCategoryTop{display:flex;align-items:start;justify-content:space-between;gap:7px}
+.myMeetingsPanel .meetingCategoryName{font-size:13px;font-weight:850;line-height:1.35;color:#edf8fc;overflow-wrap:anywhere}
+.myMeetingsPanel .meetingCategoryArrow{font-size:14px;color:var(--meeting-accent);flex-shrink:0}
+.myMeetingsPanel .meetingCategoryCount{font-size:23px;font-weight:900;line-height:1;color:var(--meeting-accent);font-variant-numeric:tabular-nums}
+.myMeetingsPanel .meetingCategoryUnit{font-size:11px;font-weight:650;color:#a7bfca}
+.myMeetingsPanel .meetingCategoryLast{font-size:11px;line-height:1.35;color:#9bb2bf;margin-top:auto}
+.myMeetingsPanel [data-meeting-category="orion"]{--meeting-accent:#45d9ff}
+.myMeetingsPanel [data-meeting-category="kroger-other"]{--meeting-accent:#55eeb6}
+.myMeetingsPanel [data-meeting-category="vice"]{--meeting-accent:#f7cd70}
+.myMeetingsPanel [data-meeting-category="better-systems"]{--meeting-accent:#e6a4f9}
+.myMeetingsPanel [data-meeting-category="other-business"]{--meeting-accent:#73b6ea}
+.myMeetingsPanel [data-meeting-category="personal"]{--meeting-accent:#b7b4f8}
+.myMeetingsPanel [data-meeting-category="needs-review"]{--meeting-accent:#e8ba68}
+.myMeetingsPanel.cardExpanded .meetingCategoryGrid{grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px}
+.myMeetingsPanel.cardExpanded .meetingCategoryTile{min-height:154px;padding:18px 18px 16px 20px;gap:14px}
+.myMeetingsPanel.cardExpanded .meetingCategoryName{font-size:15px}
+.myMeetingsPanel.cardExpanded .meetingCategoryCount{font-size:32px}
+@media(max-width:650px){.myMeetingsPanel .meetingPreview{padding:0 12px 14px}.myMeetingsPanel .meetingCategoryGrid,.myMeetingsPanel.cardExpanded .meetingCategoryGrid{grid-template-columns:1fr}.myMeetingsPanel .meetingCategoryTile{min-height:100px}.myMeetingsPanel.cardExpanded .meetingCategoryTile{min-height:115px}}
+
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
@@ -990,8 +1019,17 @@ body.resumeTileOpen{overflow:hidden}
     </section>
 
     <section id="myMeetingsPanel" class="card myMeetingsPanel">
-      <div class="cardHeader"><div><div class="cardTitle">🗒️ My Meetings</div><div class="cardSub">Saved meeting notes and action items</div></div></div>
-      <div class="meetingPreview"><div class="cardSub">Browse your existing meeting library by category.</div><a class="btn" href="/meetings.html?group=all">Open Meeting Library ↗</a></div>
+      <div class="cardHeader">
+        <div><div class="cardTitle">🗒️ My Meetings</div><div class="cardSub">Saved meeting notes · seven Meeting Library categories</div></div>
+        <span class="badge" id="myMeetingsBadge">LOADING</span>
+      </div>
+      <div class="meetingPreview">
+        <div class="meetingPreviewBar">
+          <span id="meetingPreviewStatus" class="cardSub" role="status">Loading saved meeting counts…</span>
+          <a class="btn meetingLibraryLink" href="/meetings.html?group=all">Meeting Library ↗</a>
+        </div>
+        <nav id="meetingCategoryGrid" class="meetingCategoryGrid" aria-label="Meeting Library categories"></nav>
+      </div>
     </section>
 
     <section id="bflSection" class="card bflPanel">
@@ -1480,7 +1518,7 @@ async function importResumeFiles(files,jobId=null){
  alert('Uploaded '+saved+' résumé(s).'+(unmatched.length?'\nUnmatched: '+unmatched.slice(0,6).join(', '):'')+(fail.length?'\nErrors: '+fail.slice(0,6).join('; '):''));
 }
 
-let state={tasks:[],fieldyQueue:[],projects:[],briefs:[],sources:[],jobs:[],resumeDocs:[],plans:[],planTasks:[],milestones:[],risks:[],decisions:[],financePayments:[],financeAccounts:[],financeAlerts:[],emailActions:[],creditGoals:[],creditAccounts:[],creditSnapshots:[],cigars:[],wines:[],icloudEvents:[],icloudStatus:'',user:null},activeTaskId=null,activeJobId=null,currentJobLane=null,activeProjectId=null,activeFinancePaymentId=null,activeCreditAccountId=null;
+let state={tasks:[],fieldyQueue:[],meetings:[],meetingsLoadError:null,projects:[],briefs:[],sources:[],jobs:[],resumeDocs:[],plans:[],planTasks:[],milestones:[],risks:[],decisions:[],financePayments:[],financeAccounts:[],financeAlerts:[],emailActions:[],creditGoals:[],creditAccounts:[],creditSnapshots:[],cigars:[],wines:[],icloudEvents:[],icloudStatus:'',user:null},activeTaskId=null,activeJobId=null,currentJobLane=null,activeProjectId=null,activeFinancePaymentId=null,activeCreditAccountId=null;
 const esc=(v='')=>String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
 /* Kay Résumés: actual saved document contents, not one filename per job. */
@@ -2062,7 +2100,7 @@ function startRealtimeSync(){
 async function loadAll(){
  if(!await ensureAuth())return;
  $('liveBar').textContent='● Syncing live data…';
- const [p,t,b,s,j,pl,pt,ms,rs,ds,fp,fa,fal,ea,cg,ca,cs,ci,wi,rd,fq]=await Promise.all([
+ const [p,t,b,s,j,pl,pt,ms,rs,ds,fp,fa,fal,ea,cg,ca,cs,ci,wi,rd,fq,mt]=await Promise.all([
   supabase.from('kay_projects').select('*').order('created_at',{ascending:true}),
   supabase.from('kay_tasks').select('*').order('is_done',{ascending:true}).order('due_date',{ascending:true,nullsFirst:false}),
   supabase.from('kay_briefs').select('*').order('created_at',{ascending:false}).limit(8),
@@ -2083,10 +2121,12 @@ async function loadAll(){
   supabase.from('kay_cigars').select('*').eq('is_active',true).order('sort_order',{ascending:true}),
   supabase.from('kay_wines').select('*').eq('is_active',true).order('sort_order',{ascending:true}),
    supabase.from('kay_resume_documents').select('*').order('updated_at',{ascending:false}),
-   supabase.from('kay_fieldy_events').select('status').in('status',['received','needs_review'])
+   supabase.from('kay_fieldy_events').select('status').in('status',['received','needs_review']),
+    // Same saved meeting registry and 300-record ordering used by Meeting Library.
+    supabase.from('kay_meetings').select('id,meeting_category,started_at,created_at').eq('user_id',state.user.id).order('started_at',{ascending:false}).limit(300)
  ]);
  if(p.error||t.error||b.error){$('liveBar').textContent='● Data load error';throw new Error(p.error?.message||t.error?.message||b.error?.message)}
- state.projects=p.data||[];state.tasks=t.data||[];state.briefs=b.data||[];state.sources=s.error?[]:(s.data||[]);state.jobs=j?.error?[]:(j?.data||[]);state.resumeDocs=rd?.error?[]:(rd?.data||[]);state.fieldyQueue=fq?.error?[]:(fq?.data||[]);state.plans=pl?.error?[]:(pl?.data||[]);state.planTasks=pt?.error?[]:(pt?.data||[]);state.milestones=ms?.error?[]:(ms?.data||[]);state.risks=rs?.error?[]:(rs?.data||[]);state.decisions=ds?.error?[]:(ds?.data||[]);state.financePayments=fp?.error?[]:(fp?.data||[]);state.financeAccounts=fa?.error?[]:(fa?.data||[]);state.financeAlerts=fal?.error?[]:(fal?.data||[]);state.emailActions=ea?.error?[]:(ea?.data||[]);state.creditGoals=cg?.error?[]:(cg?.data||[]);state.creditAccounts=ca?.error?[]:(ca?.data||[]);state.creditSnapshots=cs?.error?[]:(cs?.data||[]);state.cigars=ci?.error?[]:(ci?.data||[]);state.wines=wi?.error?[]:(wi?.data||[]);
+ state.projects=p.data||[];state.tasks=t.data||[];state.briefs=b.data||[];state.sources=s.error?[]:(s.data||[]);state.jobs=j?.error?[]:(j?.data||[]);state.resumeDocs=rd?.error?[]:(rd?.data||[]);state.fieldyQueue=fq?.error?[]:(fq?.data||[]);state.meetingsLoadError=mt?.error?.message||null;if(!mt?.error)state.meetings=mt?.data||[];state.plans=pl?.error?[]:(pl?.data||[]);state.planTasks=pt?.error?[]:(pt?.data||[]);state.milestones=ms?.error?[]:(ms?.data||[]);state.risks=rs?.error?[]:(rs?.data||[]);state.decisions=ds?.error?[]:(ds?.data||[]);state.financePayments=fp?.error?[]:(fp?.data||[]);state.financeAccounts=fa?.error?[]:(fa?.data||[]);state.financeAlerts=fal?.error?[]:(fal?.data||[]);state.emailActions=ea?.error?[]:(ea?.data||[]);state.creditGoals=cg?.error?[]:(cg?.data||[]);state.creditAccounts=ca?.error?[]:(ca?.data||[]);state.creditSnapshots=cs?.error?[]:(cs?.data||[]);state.cigars=ci?.error?[]:(ci?.data||[]);state.wines=wi?.error?[]:(wi?.data||[]);
  await loadICloudEvents();
  const renderFailures=renderAll();
  renderSyncHealth();
@@ -2420,8 +2460,60 @@ $('bflComplete').onclick=async()=>{
  t.is_done=next;$('bflMessage').textContent=next?'✓ Workout completed!':'Workout reopened.';renderAll();
 };
 
+
+/* KC-07-UI-01: meeting category cards consume the SAME kay_meetings records and
+   exact Meeting Library filter slugs. No capture, task, or categorization writes. */
+const MEETING_CATEGORY_TILES=[
+ {key:'orion',label:'Project Orion',icon:'🚀'},
+ {key:'kroger-other',label:'Kroger Other',icon:'🛒'},
+ {key:'vice',label:'VICE',icon:'💼'},
+ {key:'better-systems',label:'Better Systems',icon:'🧩'},
+ {key:'other-business',label:'Other Business',icon:'📂'},
+ {key:'personal',label:'Personal',icon:'🏠'},
+ {key:'needs-review',label:'Needs Review',icon:'⚠️'}
+];
+const MEETING_CATEGORY_NAMES=new Set(MEETING_CATEGORY_TILES.map(x=>x.label));
+function meetingLibraryCategory(row){
+ const category=String(row?.meeting_category||'').trim();
+ return MEETING_CATEGORY_NAMES.has(category)?category:'Needs Review';
+}
+function renderMeetingCategories(){
+ const grid=$('meetingCategoryGrid'),status=$('meetingPreviewStatus'),badge=$('myMeetingsBadge');
+ if(!grid||!status||!badge)return;
+ const errored=!!state.meetingsLoadError,meetings=Array.isArray(state.meetings)?state.meetings:[];
+ const grouped=new Map(MEETING_CATEGORY_TILES.map(cat=>[cat.label,{count:0,latest:null}]));
+ if(!errored){
+  for(const meeting of meetings){
+   const record=grouped.get(meetingLibraryCategory(meeting));
+   record.count++;
+   const raw=meeting.started_at||meeting.created_at;
+   if(raw){
+    const date=new Date(raw);
+    if(Number.isFinite(date.getTime())&&(!record.latest||date>record.latest))record.latest=date;
+   }
+  }
+ }
+ const dateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'});
+ grid.innerHTML=MEETING_CATEGORY_TILES.map(category=>{
+  const data=grouped.get(category.label),count=errored?'—':String(data.count);
+  const last=errored?'Unavailable':data.latest?dateFormat.format(data.latest):'No meetings yet';
+  const singular=data.count===1?'meeting':'meetings';
+  const countLabel=errored?'Meeting counts unavailable':count+' '+singular;
+  const label='Open '+category.label+' in Meeting Library; '+countLabel+'; '+(data.latest?'latest '+last:last);
+  return '<a class="meetingCategoryTile" data-meeting-category="'+esc(category.key)+'" href="/meetings.html?group='+encodeURIComponent(category.key)+'" aria-label="'+esc(label)+'">'+
+    '<div class="meetingCategoryTop"><span class="meetingCategoryName"><span aria-hidden="true">'+category.icon+'</span> '+esc(category.label)+'</span><span class="meetingCategoryArrow" aria-hidden="true">↗</span></div>'+
+    '<div class="meetingCategoryCount">'+count+'<span class="meetingCategoryUnit"> '+singular+'</span></div>'+
+    '<div class="meetingCategoryLast">Latest: '+esc(last)+'</div>'+
+   '</a>';
+ }).join('');
+ const total=meetings.length;
+ badge.textContent=errored?'DATA UNAVAILABLE':total+' MEETINGS';
+ status.textContent=errored?'Meeting records could not be loaded. Categories remain available.':total+' saved meetings · counts from the Meeting Library';
+ if(errored)console.warn('Meeting category count query failed:',state.meetingsLoadError);
+}
+
 function renderAll(){
- const sections=[['Body-for-LIFE',renderBfl],['Greeting',setGreeting],['Countdowns',renderCountdownStrip],['Executive brief',renderBriefs],['Action Center',renderActions],['Career',renderCareer],['Résumés',renderResumeVault],['Money',renderMoney],['Email',renderInbox],['Calendar',renderCalendar],['Projects',renderProjects],['Systems',renderSystems],['Card actions',bindSummaryCountBadges],['Smoke & Sip',renderDailyPleasures]];
+ const sections=[['Body-for-LIFE',renderBfl],['Greeting',setGreeting],['Countdowns',renderCountdownStrip],['Executive brief',renderBriefs],['Action Center',renderActions],['Career',renderCareer],['Résumés',renderResumeVault],['My Meetings',renderMeetingCategories],['Money',renderMoney],['Email',renderInbox],['Calendar',renderCalendar],['Projects',renderProjects],['Systems',renderSystems],['Card actions',bindSummaryCountBadges],['Smoke & Sip',renderDailyPleasures]];
  const failed=[];
  for(const [name,render] of sections){try{render();}catch(e){console.error('Dashboard panel failed: '+name,e);failed.push(name);}}
  const status=$('syncHealthLine');
