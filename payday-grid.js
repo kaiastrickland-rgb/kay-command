@@ -1,5 +1,5 @@
 // Receives the authenticated plan in memory. Confirmations never replace forecast values.
-export function calendar({periods, accounts, selected, record, summary, adjusted, usd, day, esc}) {
+export function calendar({periods, accounts, selected, record, summary, adjusted, usd, day, esc, today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'})}) {
   if (!periods.length) return '<p class="kgrid-empty">No paydays loaded.</p>';
   const num = Number.isFinite;
   const dash = '<span class="kgrid-dash">—</span>';
@@ -42,45 +42,60 @@ export function calendar({periods, accounts, selected, record, summary, adjusted
     const title = !i || previous !== group ? band(group) : '';
     previous = group;
     const note = {reserve:'Reserve only',contribution:'Contribution',deficit:'Cash deficit'}[a.kind] || '';
-    return title+row(a.name,p => {
-      const l = line(p,a),r=recalc(p)?.lines[a.id],amount=r?.amount??l.amount;
-      const main = num(amount) && amount !== 0 ? '<b>'+money(amount)+'</b>' : dash;
-      return main +
-        (r&&Math.abs(r.difference)>.004?sub('Original '+money(r.original),'kgrid-extra'):'')+
-        ((r?.extra??l.extra)>0 ? sub('Incl. '+money(r?.extra??l.extra)+' extra','kgrid-extra') : '') +
-        (l.due ? sub('Due '+esc(day(l.due))) : '') +
-        ((r?.gap??l.gap)>0 ? sub((a.kind==='contribution'?'Left ':a.kind==='reserve'?'Unfunded ':'Est. still due ')+money(r?.gap??l.gap),'kgrid-gap') : '') +
-        (recalc(p)?.changed&&l.mark?sub('Original milestone · review'):markers(l.mark)) + log(p,a.id,a.kind);
-    },note);
+    const gap=p=>recalc(p)?.lines[a.id]?.gap??line(p,a).gap??0;
+    const mark=(p,i)=>{
+      const l=line(p,a),r=recalc(p),before=i?periods[i-1]:null,prev=before?gap(before):a.opening||0,now=gap(p);
+      if(now<=.005&&prev>.005&&(r?.lines[a.id]?.amount??l.amount)>0)return 'clear';
+      if(now<=.005&&/on[ -]?time/i.test(l.mark||''))return 'time';
+      if(now<=.005&&/2\s*m/i.test(l.mark||'')&&(r?.months??p.months)>=1.99999)return 'two';
+      if(now<=.005&&/1\s*m/i.test(l.mark||'')&&(r?.months??p.months)>=1)return 'one';
+      return '';
+    };
+    const labels={clear:'Clear',time:'On time',one:'1M',two:'2M'};
+    const label=a.kind==='contribution'?'Left to give':a.id==='o1'?'Due through this week':a.kind==='reserve'?'Still to reserve':'Still due';
+    const payCells=periods.map((p,i)=>{
+      const l=line(p,a),r=recalc(p)?.lines[a.id],amount=r?.amount??l.amount,logged=record(p.date,a.id),paid=logged?.status==='confirmed',m=mark(p,i);
+      const pending=logged?.status==='pending',duePassed=!!l.due&&l.due<today&&p.date<=today,late=!paid&&amount>0&&(p.date<today||duePassed),scheduled=!paid&&!pending&&!late&&amount>0;
+      const state=paid?'kgrid-cell-paid':pending?'kgrid-cell-pending':late?'kgrid-cell-late':m?'kgrid-cell-'+m:scheduled?'kgrid-cell-upcoming':'';
+      const cls=['kgrid-pay-cell',i===sel?'kgrid-selected':'',state].join(' ');
+      const main=paid?'<b class="kgrid-paid" aria-label="Payment logged">'+money(Number(logged.amount))+' ✓</b>':num(amount)&&amount!==0?'<b>'+money(amount)+'</b>':dash;
+      const detail=paid?'':late?sub('⚠ Past date · unlogged','kgrid-marker-text'):pending?sub('Pending confirmation','kgrid-marker-text'):m?sub(labels[m],'kgrid-marker-text'):l.due?sub('Due '+esc(day(l.due))):r?.extra>0?sub('Incl. '+money(r.extra)+' extra'):scheduled?sub('Upcoming','kgrid-marker-text'):'';
+      return '<td class="'+cls+'">'+main+detail+(paid||pending?'':log(p,a.id,a.kind))+'</td>';
+    }).join('');
+    const dueCells=periods.map((p,i)=>{
+      const n=gap(p),m=mark(p,i),cls=['kgrid-due-cell',i===sel?'kgrid-selected':'',n>.005?'kgrid-cell-due':m?'kgrid-cell-'+m:'kgrid-cell-even'].join(' ');
+      return '<td class="'+cls+'">'+money(n)+'</td>';
+    }).join('');
+    return title+'<tr class="kgrid-row kgrid-pay-row"><th scope="row">'+esc(a.name)+(note?sub(esc(note)):'')+'</th>'+payCells+'</tr><tr class="kgrid-row kgrid-due-row"><th scope="row">'+esc(label)+'</th>'+dueCells+'</tr>';
   }).join('');
   const balances = accounts.filter(a=>all(a,'bal')).map(a =>
-    row(a.name,p=>money(line(p,a).bal))
+    row(a.name,p=>money(recalc(p)?.lines[a.id]?.projectedBalance??line(p,a).bal))
   ).join('');
   const reserves = accounts.filter(a=>all(a,'reserve')).map(a =>
     row(a.name,p=>money(line(p,a).reserve))
   ).join('');
   const usage = accounts.filter(a=>num(a.limit) && a.limit>0 && all(a,'bal')).map(a =>
     row(a.name,p=>{
-      const bal=line(p,a).bal;
+      const bal=recalc(p)?.lines[a.id]?.projectedBalance??line(p,a).bal;
       if (!num(bal)) return dash;
       const ratio=bal/a.limit;
       return ratio>1 ? '<span class="kgrid-gap">'+pct(ratio)+'</span>' : pct(ratio);
     }, 'Listed limit '+usd(a.limit))
   ).join('');
   const extra = accounts.filter(a=>periods.some(p=>line(p,a).extra>0)).map(a=>
-    row(a.name,p=>line(p,a).extra>0?money(line(p,a).extra):dash,'Extra included above')
+    row(a.name,p=>{const n=recalc(p)?.lines[a.id]?.extra??line(p,a).extra;return n>0?money(n):dash},'Extra included above')
   ).join('');
   return '<section class="kgrid" aria-label="Full payday calendar">'+kgridStyles+
-    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Revised allocations and estimated unpaid needs update from your payment records. Forecasts remain separate from actuals; original payoff and goal dates require reforecast.</div>'+
+    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Revised allocations and estimated unpaid needs update from your payment records. Green check = recorded payment. Each creditor has a payment row and a skinny, conditional still-due row. Later allocations and balance estimates reflow subject to creditor posting.</div>'+
+    '<div class="kgrid-legend kgrid-status-legend"><span>Payment status</span><span class="kgrid-status-paid">✓ Logged paid</span><span class="kgrid-status-upcoming">Upcoming</span><span class="kgrid-status-late">⚠ Past date · unlogged</span><span class="kgrid-status-pending">Pending</span></div>'+
     '<div class="kgrid-legend"><span>Forecast markers</span>'+tag('clear','Clear')+' arrears '+tag('time','On time')+' next cycle '+tag('one','1M')+tag('two','2M')+' months reserved</div>'+
     '<div class="kgrid-scroll" role="region" aria-label="Scrollable payment plan" tabindex="0"><table aria-label="Conditional plan by payday">'+
     '<thead><tr><th scope="col">Payday <span>Eastern time</span></th>'+headers+'</tr></thead><tbody>'+
-    amountRow('Opening cash','open','Includes reserves')+
+    row('Opening cash',p=>money(recalc(p)?.opening??p.open),'Includes revised carry')+
     amountRow('Net paycheck','pay','After payroll deductions')+
     amountRow('Other income','other','Only if received')+
     amountRow('Personal','personal','Protected deduction')+
-    amountRow('Original bill cash','pool','Includes carryover',true)+
-    (adjusted?.changed?row('Revised bill cash',p=>money(recalc(p)?.pool??p.pool),'Conditional cash incl. revised carry','kgrid-total'):'')+
+    row('Bill cash',p=>money(recalc(p)?.pool??p.pool),'Conditional cash including revised carry','kgrid-total')+
     bills+
     row('Revised bills & provisions',p=>money(recalc(p)?.bills??p.bills),'Includes extras','kgrid-total')+
     band('Live payment tracking')+
@@ -91,22 +106,22 @@ export function calendar({periods, accounts, selected, record, summary, adjusted
     row('Pending confirmation',p=>money(actual.get(p.date).pendingPlan),'Not deducted')+
     row('Over / outside plan',p=>money(actual.get(p.date).over),'Not applied to another bill')+
     row('Estimated uncovered bills',p=>{const n=recalc(p)?.changed?recalc(p).unpaid:p.openDue;return n>0?'<span class="kgrid-gap">'+money(n)+'</span>':money(n)},'Conditional after scheduled credits')+
-    amountRow('Opening catch-up','uncoveredOpening','Remaining from start')+
+    row('Opening catch-up',p=>money(recalc(p)?.openingGap??p.uncoveredOpening),'Conditional remaining after credits')+
     band('Get ahead')+extra+
-    row('New savings',p=>money(p.save)+log(p,'saving','saving'),'Separate deposit')+
+    row('New savings',p=>{const r=record(p.date,'saving');return r?.status==='confirmed'?'<b class="kgrid-paid" aria-label="Deposit logged">'+money(Number(r.amount))+' ✓</b>':money(p.save)+log(p,'saving','saving')},'Separate deposit')+
     band('Cash held at close')+
     amountRow('Timing reserve','timing')+
     amountRow('Water reserve','waterHold','Held for past due')+
-    amountRow('Future bills','ahead')+
-    amountRow('Savings balance','saved','Cumulative')+
+    row('Future bills',p=>money(recalc(p)?.ahead??p.ahead),'Conditional reserve')+
+    row('Savings balance',p=>money(recalc(p)?.saved??p.saved),'Conditional cumulative')+
     amountRow('Next goal','nextGoal')+
     amountRow('Original total held','held','Rolls forward once',true)+
     (adjusted?.changed?row('Revised closing cash',p=>money(recalc(p)?.closing??p.held),'Original reserves retained as targets','kgrid-total')+row('Cash variance',p=>money(recalc(p)?.cashVariance??0),'Positive = conditional spare funds; negative = reserve shortfall'):'')+
     row('Unassigned',p=>num(p.free) && Math.abs(p.free)>=0.005 ? '<span class="kgrid-gap">'+money(p.free)+'</span>' : money(p.free))+
-    row('Months ahead',p=>num(p.months)?p.months.toFixed(2):dash,'Cash coverage')+
-    (balances?band('Original projected balances')+balances:'')+
+    row('Months ahead',p=>num(recalc(p)?.months??p.months)?(recalc(p)?.months??p.months).toFixed(2):dash,'Conditional cash coverage')+
+    (balances?band('Revised estimated balances')+balances:'')+
     band('Credit utilization')+usage+
-    row('Three cards',p=>pct(p.usage),'Historical limits','kgrid-total')+
+    row('Three cards',p=>{const cards=accounts.filter(a=>['c1','c3','c4'].includes(a.id)),limit=cards.reduce((n,a)=>n+(a.limit||0),0);return limit?pct(cards.reduce((n,a)=>n+(recalc(p)?.lines[a.id]?.projectedBalance??line(p,a).bal??0),0)/limit):pct(p.usage)},'Estimated · historical limits','kgrid-total')+
     (reserves?band('Future bills by account')+reserves:'')+
     '</tbody></table></div></section>';
 }
@@ -142,7 +157,29 @@ const kgridStyles = `<style>
 .kgrid .kgrid-sub{display:block;font-weight:500;font-size:.8rem;line-height:1.32;margin-top:.17rem;color:var(--kg-sub)}
 .kgrid .kgrid-dash{color:#829bab}
 .kgrid .kgrid-gap{color:#ff9fa8;font-weight:650}
-.kgrid .kgrid-logged{color:#76edbd;font-weight:650}
+.kgrid .kgrid-pay-row th{background:#e6edf5;color:#12263d;border-bottom:0;font-weight:750}
+.kgrid .kgrid-pay-cell{height:44px;background:#fafcfe;color:#12263d;border-bottom:0;font-size:1rem}
+.kgrid .kgrid-pay-cell .kgrid-sub{color:inherit;font-weight:650}
+.kgrid .kgrid-due-row th{background:#f7f9fb;color:#536379;font-size:.78rem;font-weight:600;padding:.18rem .75rem .18rem 1rem}
+.kgrid .kgrid-due-cell{height:20px;padding:.12rem .7rem;font-size:.78rem;font-weight:700;color:#12263d;border-bottom:2px solid #8fa7bb}
+.kgrid td.kgrid-cell-upcoming{background:#e8f2fc;color:#174675}
+.kgrid td.kgrid-cell-late{background:#f6c5be!important;color:#8c201c!important}
+.kgrid td.kgrid-cell-pending{background:#fff1bc!important;color:#735313!important}
+.kgrid .kgrid-status-legend span:not(:first-child){display:inline-block;border-radius:.35rem;padding:.22rem .46rem;font-weight:750;font-size:.8rem}
+.kgrid .kgrid-status-paid{background:#d8f4e5;color:#076443}
+.kgrid .kgrid-status-upcoming{background:#e8f2fc;color:#174675}
+.kgrid .kgrid-status-late{background:#f6c5be;color:#8c201c}
+.kgrid .kgrid-status-pending{background:#fff1bc;color:#735313}
+.kgrid td.kgrid-cell-paid{background:#d8f4e5!important;color:#076443!important}
+.kgrid td.kgrid-cell-due{background:#fce9e5!important;color:#a52a25!important}
+.kgrid td.kgrid-cell-even{background:#f2f7f3!important;color:#327653!important}
+.kgrid td.kgrid-cell-clear{background:#d5e9fb!important;color:#184f82!important}
+.kgrid td.kgrid-cell-time{background:#d7efdc!important;color:#25633e!important}
+.kgrid td.kgrid-cell-one{background:#e6dbf8!important;color:#604391!important}
+.kgrid td.kgrid-cell-two{background:#fff0c6!important;color:#785217!important}
+.kgrid td.kgrid-pay-cell.kgrid-selected,.kgrid td.kgrid-due-cell.kgrid-selected{box-shadow:inset 2px 0 #3482a7,inset -2px 0 #3482a7}
+.kgrid .kgrid-paid{display:inline-block;color:#076443;font-weight:850}
+.kgrid .kgrid-marker-text{font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}.kgrid .kgrid-logged{color:#76edbd;font-weight:650}
 .kgrid .kgrid-pending{color:#ffce72}
 .kgrid .kgrid-extra{color:#97dcfa}
 @media(max-width:650px){

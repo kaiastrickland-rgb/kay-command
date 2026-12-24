@@ -53,6 +53,20 @@ export function mount({db,user,historyView,projectView,onClose}) {
  const savings={id:'saving',name:'Separate savings',kind:'saving',verify:'Record only a deposit you already made into separate savings.'};
  const account=id=>id.startsWith('snapshot.')?{id,name:account(id.slice(9)).name+' balance',kind:'snapshot'}:id==='saving'?savings:accounts.find(a=>a.id===id);
  const revised=p=>adjusted?.byDate.get(p.date);
+ const estimate=(p,a)=>revised(p)?.lines[a.id]?.projectedBalance??p.lines[a.id]?.bal;
+ const loggedFor=a=>sum(confirmed().filter(x=>x.item===a.id),x=>x.amount);
+ const conditionalApplied=a=>Math.min(a.opening||0,Math.max(used(a)||0,loggedFor(a)));
+ const forecastDate=(test,baseline)=>!adjusted?.changed?baseline:periods.find(p=>test(revised(p),p))?.date||'Needs reforecast';
+ const milestones=()=>{const h=profile,loan=accounts.find(a=>a.featured);return {
+   catchDate:forecastDate(r=>r.openingGap<=.005,h.catchDate),
+   clearDate:forecastDate(r=>r.unpaid<=.005,h.clearDate),
+   cleanDate:h.cleanDate,
+   oneDate:forecastDate(r=>r.months>=1,h.oneDate),
+   twoDate:forecastDate(r=>r.months>=1.99999,h.twoDate),
+   paidDate:forecastDate(r=>r.lines[loan.id]?.projectedBalance!=null&&r.lines[loan.id].projectedBalance<=.005,h.paidDate),
+   saveDate:forecastDate(r=>r.saved>=h.savings,h.saveDate)
+ }};
+ const goalDate=d=>periods.some(p=>p.date===d)?jump(d):esc(d||'Needs reforecast');
  const proposed=(p,a)=>a.kind==='saving'?p.save:revised(p)?.lines[a.id]?.amount??p.lines[a.id].amount;
  const bills=p=>accounts.filter(a=>proposed(p,a)>0);
  const reportable=p=>[...bills(p),...(p.save>0?[savings]:[])];
@@ -141,12 +155,12 @@ export function mount({db,user,historyView,projectView,onClose}) {
    const expected=periods.find(x=>x.date>p.date);
    return `<section class="kp-panel"><div class="kp-kv"><h2>Recalculated plan</h2><span class="kp-warn">Conditional</span></div>
    <div class="kp-cash">${[['Revised allocations',r.bills],['Confirmed bills & provisions',r.confirmed],['Remaining allocation',r.remaining],['Cash vs original reserve',r.cashVariance],['Projected closing cash',r.closing],['Conditional unpaid needs',r.unpaid]].map(([label,v])=>`<div><small>${label}</small><b>${usd(v)}</b></div>`).join('')}</div>
-   ${r.adjustments.map(a=>`<p class="kp-warn">${esc(account(a.to).name)} · ${usd(a.amount)} earmarked (not paid). Confirm cleared funds and lender protection before paying.</p>`).join('')}
+   ${r.adjustments.filter(a=>!r.lines[a.to]?.confirmed).map(a=>`<p class="kp-warn">${esc(account(a.to).name)} · ${usd(a.amount)} earmarked (not paid). Confirm cleared funds and lender protection before paying.</p>`).join('')}
    ${r.adjustmentInvalid?'<p class="kp-warn">An allocation instruction could not be validated. Review the original plan.</p>':''}
    ${diffs.length?`<div class="kp-scroll"><table><thead><tr><th>Creditor</th><th>Original</th><th>Revised</th><th>Remaining to log</th><th>Projected uncovered*</th></tr></thead><tbody>${diffs.map(a=>`<tr><th>${link(a.url,a.name)}</th><td>${usd(r.lines[a.id].original)}</td><td>${usd(r.lines[a.id].amount)}</td><td>${usd(r.lines[a.id].remaining)}</td><td>${usd(r.lines[a.id].gap)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.fundingGap>0?`<p class="kp-neg">Projected cash shortfall · ${usd(r.fundingGap)}. Do not assume funding is available.</p>`:''}
    ${r.extraDeferred>0?`<p class="kp-warn">Goal extras deferred this period · ${usd(r.extraDeferred)}.</p>`:''}
-   <p class="kp-meta">*Estimates assume amounts are credited as planned; payment application, interest, fees and cure deadlines still need lender evidence. Original deadlines and reserves are protected. Future allocations reflow using the existing payday priority and remaining cash; milestone dates and payoff balances remain the original conditional benchmarks pending a full issuer-based reforecast.</p>
+   <p class="kp-meta">*Estimates assume amounts are credited as planned; payment application, interest, fees and cure deadlines still need lender evidence. Original deadlines and reserves are protected. Future allocations and goal estimates reflow using the existing payday priority, cash, and same-creditor overage offsets. Confirm lender credit before relying on a smaller scheduled payment. Actual balances and on-time status require evidence.</p>
    ${expected?`<button class="kp-primary" data-week="${expected.date}">Review next recalculated payday</button>`:''}
    </section>`
  }
@@ -163,9 +177,9 @@ export function mount({db,user,historyView,projectView,onClose}) {
    return `<article class="kp-tile ${cls}"><h3>${name}</h3><div class="kp-value">${main}</div><div class="kp-label">${desc}</div>${bar(ratio)}<div class="kp-sub">${sub}</div></article>`
  }
  function dashboard(){
-   const h=profile,p=selected,s=summary(p),paid=confirmed(),totals=recordedTotals();
+   const h=profile,p=selected,s=summary(p),paid=confirmed(),totals=recordedTotals(),m=milestones();
   const applied=sum(accounts,used),saved=sum(paid.filter(x=>x.item==='saving'),x=>x.amount);
-  const open=accounts.filter(a=>a.scope==='open'),base=sum(open,a=>a.limit),reported=sum(open,position),forecast=sum(open,a=>p.lines[a.id].bal);
+  const open=accounts.filter(a=>a.scope==='open'),base=sum(open,a=>a.limit),reported=sum(open,position),forecast=sum(open,a=>estimate(p,a));
   const obligations=accounts.filter(a=>p.lines[a.id].bal!=null);
   const next=reportable(p).filter(a=>!full(p,a));
   const loan=accounts.find(a=>a.featured);
@@ -173,28 +187,28 @@ export function mount({db,user,historyView,projectView,onClose}) {
   const depositsSince=balance?sum(paid.filter(x=>x.item==='saving'&&x.actual_date>balance.actual_date),x=>x.amount):0;
   const savingsTotal=balance?round(balance.balance+depositsSince):saved;
   return `<div class="kp-tiles">
-    ${tile('Arrears & catch-up',usd(Math.max(0,round(h.target-applied))),usd(applied)+' applied to '+usd(h.target), 'Original forecast gap · '+usd(p.uncoveredOpening),applied/h.target,'kp-blue')}
-    ${tile('Separate savings',usd(savingsTotal),balance?'Balance at '+day(balance.actual_date)+(depositsSince?' + later deposits':''):'Logged deposits toward '+usd(h.savings),'Original forecast · '+usd(p.saved)+' · <button data-snapshot="saving" class="kp-link">Log balance</button>',savingsTotal/h.savings,'kp-mint')}
-    ${tile('Open card utilization',pct(reported/base),usd(reported)+' of '+usd(base)+' listed', 'Original forecast · '+pct(forecast/base),reported/base,'kp-gold')}
-    ${tile(esc(loan.name)+' balance',usd(position(loan)),newest(loan.id)?'Last entered · '+day(newest(loan.id).actual_date):'Starting payoff estimate','Original forecast · '+usd(p.lines[loan.id].bal),1-position(loan)/loan.start,'kp-violet')}
+    ${tile('Arrears & catch-up',usd(Math.max(0,round(h.target-applied))),usd(applied)+' applied to '+usd(h.target), 'If logged amounts apply: '+usd(Math.max(0,h.target-sum(accounts,conditionalApplied)))+' remaining · projected after period '+usd(revised(p)?.openingGap??p.uncoveredOpening),applied/h.target,'kp-blue')}
+    ${tile('Separate savings',usd(savingsTotal),balance?'Balance at '+day(balance.actual_date)+(depositsSince?' + later deposits':''):'Logged deposits toward '+usd(h.savings),'Revised forecast · '+usd(revised(p)?.saved??p.saved)+' · <button data-snapshot="saving" class="kp-link">Log balance</button>',savingsTotal/h.savings,'kp-mint')}
+    ${tile('Open card utilization',pct(reported/base),usd(reported)+' of '+usd(base)+' listed', 'Revised estimate · '+pct(forecast/base),reported/base,'kp-gold')}
+    ${tile(esc(loan.name)+' balance',usd(position(loan)),newest(loan.id)?'Last entered · '+day(newest(loan.id).actual_date):'Starting payoff estimate','Revised estimate · '+usd(estimate(p,loan)),1-position(loan)/loan.start,'kp-violet')}
    </div>
-   ${adjustmentPanel(p)}<div class="kp-meta">Recorded figures use your checkoffs and latest balance entries. Catch-up includes fees and a checking deficit. Savings uses logged deposits until you enter an end-of-day balance, then adds later deposits. Original payoff and milestone forecasts assume every prior check follows the original plan.</div>
+   ${adjustmentPanel(p)}<div class="kp-meta">Recorded figures use your checkoffs and latest balance entries. Catch-up includes fees and a checking deficit. Savings uses logged deposits until you enter an end-of-day balance, then adds later deposits. Revised payoff and milestone estimates assume future allocations and creditor credits occur as modeled.</div>
    <div class="kp-layout">
-   <article class="kp-panel kp-weekcard"><div class="kp-eyebrow">${p===periods[0]?'Opening window':'Wednesday'} · ${day(p.date)}</div><h2>${usd(p.pool)} <small>projected bill cash</small></h2>
+   <article class="kp-panel kp-weekcard"><div class="kp-eyebrow">${p===periods[0]?'Opening window':'Wednesday'} · ${day(p.date)}</div><h2>${usd(revised(p)?.pool??p.pool)} <small>projected bill cash</small></h2>
       <div class="kp-kv"><span>${s.done} of ${s.count} planned items recorded in full</span><b>${usd(s.remaining)} remaining to log</b></div>${progress(s.covered,s.planned)}
       <div class="kp-list">${next.slice(0,4).map(a=>`<div><span>${esc(a.name)}${s.lines[a.id].pending?' · pending confirmation':''}</span><b>${usd(s.lines[a.id].remaining)}</b></div>`).join('')||'<p>No remaining planned items in this window.</p>'}</div>
       <div class="kp-meta">${next.length>4?(next.length-4)+' more · ':''}${usd(s.paid)} logged paid · ${usd(s.pending)} pending · ${usd(s.allocated)} saved, reserved or added</div>
       <button class="kp-primary" data-tab="week">Review ${p===periods[0]?'opening period':'Wednesday'}</button> <button data-tab="accounts">Bills &amp; goals</button>
    </article>
-   <article class="kp-panel"><div class="kp-eyebrow">Original conditional milestone dates</div><h2>Get ahead</h2>
-     <div class="kp-list">${[['Opening needs funded',h.catchDate],['All bills at zero due',h.clearDate],['First clean cycle',h.cleanDate],['One month reserved',h.oneDate],['Two months reserved',h.twoDate],[esc(loan.name)+' paid off',h.paidDate],[usd(h.savings)+' saved',h.saveDate]].map(([k,d])=>`<div><span>${k}</span>${jump(d)}</div>`).join('')}</div>
-     <p class="kp-meta">Cash reserved is separate from credit on a bill. Goal dates require reforecast when actual amounts change; confirm dated payoff and creditor protection first.</p>
+   <article class="kp-panel"><div class="kp-eyebrow">Recalculated conditional milestone dates</div><h2>Get ahead</h2>
+     <div class="kp-list">${[['Opening needs funded',m.catchDate],['All bills at zero due',m.clearDate],['First clean cycle · original target, verify',m.cleanDate],['One month reserved',m.oneDate],['Two months reserved',m.twoDate],[esc(loan.name)+' paid off',m.paidDate],[usd(h.savings)+' saved',m.saveDate]].map(([k,d])=>`<div><span>${k}</span>${goalDate(d)}</div>`).join('')}</div>
+     <p class="kp-meta">Cash reserved is separate from credit on a bill. Revised dates are conditional estimates. Original deadlines remain unchanged; first on-time cycle and payoff require creditor evidence.</p>
      <button data-tab="calendar">Open full plan</button>
     </article></div>
-    <section class="kp-panel"><h2>Recorded across the full plan</h2><div class="kp-cash">${[['Payments logged',totals.paid],['Provisions logged',totals.provisions],['Separate savings deposits',totals.savings],['Pending confirmation',totals.pending],['Over / outside plan',totals.over]].map(([k,v])=>`<div><small>${k}</small><b>${usd(v)}</b></div>`).join('')}</div><p class="kp-meta">Latest owner-confirmed entries, not independently matched receipts. Revised cash allocations are shown above; payoff and milestone benchmarks remain conditional until actuals and issuer evidence are reconciled.</p></section>
+    <section class="kp-panel"><h2>Recorded across the full plan</h2><div class="kp-cash">${[['Payments logged',totals.paid],['Provisions logged',totals.provisions],['Separate savings deposits',totals.savings],['Pending confirmation',totals.pending],['Over / outside plan',totals.over]].map(([k,v])=>`<div><small>${k}</small><b>${usd(v)}</b></div>`).join('')}</div><p class="kp-meta">Latest owner-confirmed entries, not independently matched receipts. Revised allocations, balances and milestone estimates are conditional until issuer evidence is reconciled.</p></section>
    <section class="kp-panel"><h2>Running balances</h2><p class="kp-meta">${day(p.date)} forecast compared with your last recorded balances. Enter the issuer balance when you check off a payment. Interest and fees can change what is owed.</p>
-   <div class="kp-scroll"><table><thead><tr><th>Account</th><th>Last known</th><th>As of</th><th>Original forecast</th><th>Limit</th><th>Use now</th><th>Plan use</th></tr></thead><tbody>
-   ${obligations.map(a=>`<tr><th>${link(a.url,a.name)}${a.scope==='closed'?'<small>Closed · prior limit</small>':''}</th><td>${usd(position(a))}<small><button class="kp-link" data-snapshot="${a.id}" aria-label="Log balance for ${esc(a.name)}">Log balance</button></small></td><td>${newest(a.id)?day(newest(a.id).actual_date):'Baseline'}</td><td>${usd(p.lines[a.id].bal)}</td><td>${usd(a.limit)}</td><td>${a.limit?pct(position(a)/a.limit):'—'}</td><td>${a.limit?pct(p.lines[a.id].bal/a.limit):'—'}</td></tr>`).join('')}
+   <div class="kp-scroll"><table><thead><tr><th>Account</th><th>Last known</th><th>As of</th><th>Revised estimate</th><th>Limit</th><th>Use now</th><th>Plan use</th></tr></thead><tbody>
+   ${obligations.map(a=>`<tr><th>${link(a.url,a.name)}${a.scope==='closed'?'<small>Closed · prior limit</small>':''}</th><td>${usd(position(a))}<small><button class="kp-link" data-snapshot="${a.id}" aria-label="Log balance for ${esc(a.name)}">Log balance</button></small></td><td>${newest(a.id)?day(newest(a.id).actual_date):'Baseline'}</td><td>${usd(estimate(p,a))}</td><td>${usd(a.limit)}</td><td>${a.limit?pct(position(a)/a.limit):'—'}</td><td>${a.limit?pct(estimate(p,a)/a.limit):'—'}</td></tr>`).join('')}
    </tbody></table></div>
    <p class="kp-meta">Open card use divides reported balances by listed limits for ${open.map(x=>esc(x.name)).join(' and ')}. The calendar’s three-card figure includes a closed card’s old limit. The credit line is separate. Neither percentage is a score.</p></section>
    <section class="kp-panel"><h2>Goal tracking</h2><div class="kp-layout">${[['Wealth goals',h.wealth],['Credit restoration · target '+h.scoreTarget,h.credit]].map(([label,values])=>`<div><div class="kp-kv">${label}<b>${values.join(' / ')}</b></div>${progress(...values)}</div>`).join('')}</div><p class="kp-meta">DR-01 · Confirm arrears and the next full cycle. CR-02 · Match limits, minimums and reporting dates. Checkoffs update recorded activity. Verified milestone counts require reconciliation. Effort · TBD</p></section>`
@@ -217,13 +231,13 @@ export function mount({db,user,historyView,projectView,onClose}) {
  function week(){
    const p=selected,s=summary(p),items=[...accounts,savings];
    const active=items.filter(a=>proposed(p,a)>0||record(p.date,a.id)),rest=items.filter(a=>!active.includes(a));
-   const cash=[['Opening held',p.open],['Net paycheck',p.pay],['Other income',p.other],['Personal',-p.personal],['Bill cash',p.pool],['Bills & provisions',p.bills],['Closing held',p.held],['Unassigned',p.free]];
+   const r=revised(p),cash=[['Opening held',r?.opening??p.open],['Net paycheck',p.pay],['Other income',p.other],['Personal',-p.personal],['Bill cash',r?.pool??p.pool],['Bills & provisions',r?.bills??p.bills],['Closing held',r?.closing??p.held],['Cash variance',r?.cashVariance??p.free]];
     return `<article class="kp-panel"><div class="kp-kv"><h2>${p===periods[0]?'Opening period':'Wednesday'} · ${day(p.date)}</h2><button data-action="next">Next payday</button></div>
      ${p===periods[0]?'<p class="kp-meta">December 24 opening period. Log only actual payments not already included in the opening statement or prior receipts.</p>':`<button class="kp-link" data-week="${esc(periods[0].date)}">Open ${day(periods[0].date)} opening period</button>`}
      <button class="kp-link" data-tab="accounts">View all bills &amp; goals</button></article>
      ${tracking(p,s)}
      ${adjustmentPanel(p)}
-     <article class="kp-panel"><h2>Original forecast</h2>
+     <article class="kp-panel"><h2>Revised cash forecast</h2>
     <div class="kp-cash">${cash.map(([s,v])=>`<div><small>${s}</small><b>${usd(v)}</b></div>`).join('')}</div>
     <p class="kp-meta">${p.incomeDate?'Other income expected around '+day(p.incomeDate)+'. ':''}Check cleared funds and pending drafts first. Payroll deductions are already excluded. A funding date does not guarantee arrival.</p>
      </article>
@@ -236,38 +250,40 @@ export function mount({db,user,historyView,projectView,onClose}) {
     <section class="kp-panel"><h2>Through Tuesday</h2>
      <p><b class="kp-neg">${usd(revised(p)?.changed?revised(p).unpaid:p.openDue)} projected uncovered</b> · Includes outstanding water and prior bills. Estimate after planned credits; not a verified creditor statement.</p>
      <p class="kp-meta">Estimated delivery from this date · 4 bank days ${day(p.arrivals[1])} · 7 bank days ${day(p.arrivals[0])}. Confirm the route, cutoff and effective credit date with each payee.</p>
-     <div class="kp-list">${[['Timing',p.timing],['Held for water',p.waterHold],['Future bills',p.ahead],['Savings to date',p.saved],['Next goal',p.nextGoal]].map(([label,x])=>`<div><span>${label}</span><b>${usd(x)}</b></div>`).join('')}</div>
-     <p class="kp-meta">These amounts make up closing cash. A new savings deposit is included in savings to date. Held cash rolls forward only once.</p>
+     <div class="kp-list">${[['Timing',p.timing],['Held for water',p.waterHold],['Future bills',revised(p)?.ahead??p.ahead],['Savings to date',revised(p)?.saved??p.saved],['Next goal',p.nextGoal]].map(([label,x])=>`<div><span>${label}</span><b>${usd(x)}</b></div>`).join('')}</div>
+     <p class="kp-meta">Conditional reserve targets; cash shortfalls reduce projected discretionary reserves in priority order. A new savings deposit is included in savings to date; actual deposits are separately logged.</p>
     </section>${external()}`
  }
  function external(){
    return `<section class="kp-panel"><h2>Outside the bill pool</h2>${profile.outside.map(([name,due,amount,detail,url])=>`<details><summary>${link(url,name)} · ${esc(due)} · ${usd(amount)}</summary><p>${esc(detail)}</p></details>`).join('')}<p class="kp-meta">From the opening statements. Verify these separately. No second paycheck deduction.</p></section>`
  }
  function details(){
-   const h=profile,p=selected,s=summary(p),loan=accounts.find(a=>a.featured),paid=confirmed(),savingBalance=newest('saving');
+   const h=profile,p=selected,s=summary(p),loan=accounts.find(a=>a.featured),paid=confirmed(),savingBalance=newest('saving'),m=milestones();
    const savingLogged=savingBalance?round(savingBalance.balance+sum(paid.filter(x=>x.item==='saving'&&x.actual_date>savingBalance.actual_date),x=>x.amount)):sum(paid.filter(x=>x.item==='saving'),x=>x.amount);
    const applied=sum(accounts,used);
    const goalRows=[
-    ['DR-01 · Clear arrears',usd(applied)+' recorded toward '+usd(h.target),h.clearDate,applied,h.target],
-    ['DR-01 · First on-time cycle','Verified only after receipt and due-date reconciliation',h.cleanDate],
-    ['DR-02 · One month ahead',usd(h.buffer)+' reserve target; actual held balance not established',h.oneDate],
-    ['DR-02 · Two months ahead',usd(h.stretch)+' cumulative reserve target; not an additional month-one amount',h.twoDate],
-    ['DR-03 · Westlake payoff',loan?usd(position(loan))+' last known balance':'Balance not available',h.paidDate],
-    ['DR-04 · Separate savings',usd(savingLogged)+' recorded toward '+usd(h.savings),h.saveDate,savingLogged,h.savings]
+    ['DR-01 · Clear arrears',usd(applied)+' reconciled; '+usd(sum(accounts,conditionalApplied))+' estimated from logs if credited toward '+usd(h.target),m.clearDate,applied,h.target],
+    ['DR-01 · First on-time cycle','Original target; verify receipt and due dates',m.cleanDate],
+    ['DR-02 · One month ahead',usd(h.buffer)+' reserve target; actual held balance not established',m.oneDate],
+    ['DR-02 · Two months ahead',usd(h.stretch)+' cumulative reserve target; not an additional month-one amount',m.twoDate],
+    ['DR-03 · Westlake payoff',loan?usd(position(loan))+' last known balance':'Balance not available',m.paidDate],
+    ['DR-04 · Separate savings',usd(savingLogged)+' recorded toward '+usd(h.savings),m.saveDate,savingLogged,h.savings]
    ];
    const groups=[...new Set(accounts.map(a=>a.group||'Bills'))];
+   const roadmapGroups=[['Credit above minimums',['c1','c2','c3','c4']],['Westlake extra',['a3']],['Separate savings',[]],['Santander extra',['a2']],['Ally extra',['a1']]];
+   const revisedRoadmap=roadmapGroups.map(([name,ids])=>{let prior=0;const entries=periods.map(p=>{const r=revised(p),saved=r?.saved??p.saved,n=ids.length?sum(ids,id=>r?.lines[id]?.extra??p.lines[id]?.extra):Math.max(0,round(saved-prior));prior=saved;return {date:p.date,n}}).filter(x=>x.n>0);return [name,entries[0]?.date,entries[0]?.n??0,entries.at(-1)?.date,sum(entries,x=>x.n)]});
    const amountOrText=v=>typeof v==='number'?usd(v):esc(v??'—');
    const card=a=>{
     const l=p.lines[a.id],actual=s.lines[a.id],rl=revised(p)?.lines[a.id],known=newest(a.id),balance=position(a);
     return `<article class="kp-panel"><div class="kp-kv"><h3>${link(a.url,a.name)}</h3><span>${esc(a.statement)}</span></div>
      <div class="kp-cash">
-      ${[['Due or target',amountOrText(a.dueNow)],['Monthly plan',usd(a.monthly)],['Last known balance',usd(balance)],['APR',a.apr?pct(a.apr):'Check statement'],['Revised period plan',usd(actual.planned)],['Projected uncovered in window',usd(rl?.gap??l.gap)],['Remaining to log',usd(actual.remaining)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}
+      ${[['Opening statement / target',amountOrText(a.dueNow)],['Logged payments',usd(loggedFor(a))],['Estimated statement remainder',Number.isFinite(a.dueNow)?usd(Math.max(0,round(a.dueNow-loggedFor(a)))):'—'],['Estimated opening arrears left',usd(Math.max(0,round(a.opening-conditionalApplied(a))))],['Monthly plan',usd(a.monthly)],['Last known balance',usd(balance)],['Selected date estimate',usd(estimate(p,a))],['APR',a.apr?pct(a.apr):'Check statement'],['Revised period plan',usd(actual.planned)],['Projected uncovered in window',usd(rl?.gap??l.gap)],['Remaining to log',usd(actual.remaining)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}
      </div>
      <div class="kp-meta">Cycle · ${esc(a.cycle)} · Balance ${known?'entered '+day(known.actual_date):'opening snapshot '+day(h.asof.slice(0,10))}${a.limit?' · Listed limit '+usd(a.limit)+(a.scope==='closed'?' (historical, closed account)':'')+' · Use '+pct(balance/a.limit):''}</div>
      <p>${esc(a.note)}${openingEstimate(a)}</p>
      <div class="kp-kv"><span>${usd(actual.confirmed)} confirmed · ${usd(actual.pending)} pending</span><span>${badge(a,p)}</span></div>
      <details><summary>Catch-up, reserves and milestones</summary><div class="kp-padded">
-      <div class="kp-list">${[['Opening catch-up',usd(a.opening)],['Applied to opening',usd(used(a))],['Remaining from opening',usd(round(a.opening-used(a)))],['Starting balance',usd(a.start)],['Projected reserve · '+day(p.date),usd(l.reserve)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="kp-list">${[['Opening catch-up',usd(a.opening)],['Applied to opening',usd(used(a))],['Remaining from opening',usd(round(a.opening-used(a)))],['Starting balance',usd(a.start)],['Original reserve target · '+day(p.date),usd(l.reserve)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
       ${a.reference?`<p>${esc(a.reference)}</p>`:''}
       ${a.markers?.map(([k,v,d])=>`<div class="kp-kv"><span>${esc(k)} · ${usd(v)}</span>${periods.some(p=>p.date===d)?jump(d):day(d)}</div>`).join('')||''}
      </div></details></article>`
@@ -276,12 +292,12 @@ export function mount({db,user,historyView,projectView,onClose}) {
    <div class="kp-cash">${[['Bills per month',h.monthly],['Weekly average',h.weekly],['Personal per week',h.personal],['Check margin',h.margin],['Extra per month',h.extra]].map(([k,v])=>`<div><small>${k}</small><b>${usd(v)}</b></div>`).join('')}</div>
    <p class="kp-meta">Full-check margin before catch-up and one-time obligations. Monthly income enters only when cleared. Reduced checks are in the calendar.</p>
     </article>
-    <section class="kp-panel"><h2>Wealth goals</h2><div class="kp-list">${goalRows.map(([label,detail,date,n,t])=>`<div><span><b>${esc(label)}</b><small>${esc(detail)}</small><small>Original conditional forecast · ${day(date)}</small>${Number.isFinite(n)&&Number.isFinite(t)?progress(n,t):''}</span>${periods.some(p=>p.date===date)?jump(date):''}</div>`).join('')}</div><p class="kp-meta">DR-01–04 verified · ${h.wealth.join(' / ')}. Credit restoration · ${h.credit.join(' / ')} · CR-02 next · score target ${h.scoreTarget}. Actual milestones need independent evidence.</p></section>
+    <section class="kp-panel"><h2>Wealth goals</h2><div class="kp-list">${goalRows.map(([label,detail,date,n,t])=>`<div><span><b>${esc(label)}</b><small>${esc(detail)}</small><small>Revised conditional forecast · ${day(date)}</small>${Number.isFinite(n)&&Number.isFinite(t)?progress(n,t):''}</span>${goalDate(date)}</div>`).join('')}</div><p class="kp-meta">DR-01–04 verified · ${h.wealth.join(' / ')}. Credit restoration · ${h.credit.join(' / ')} · CR-02 next · score target ${h.scoreTarget}. Actual milestones need independent evidence.</p></section>
     <section class="kp-panel"><h2>All creditor information</h2><p class="kp-meta">The same source as the workbook’s Bills and goals tab · ${stamp(h.asof)}. Select any period to see its payment record. Statement dues are snapshots; creditor balances can change.</p></section>
     ${groups.map(g=>`<h2>${esc(g)}</h2>${accounts.filter(a=>(a.group||'Bills')===g).map(card).join('')}`).join('')}
-   <section class="kp-panel"><h2>Get ahead</h2><p class="kp-meta">First extra amounts are already in the plan. Credit and principal extras are part of their creditor totals.</p>
+   <section class="kp-panel"><h2>Revised extra allocations</h2><p class="kp-meta">Conditional first and last extra allocations. The original goal targets and workbook remain preserved; issuer payoff and interest may change these estimates.</p>
    <div class="kp-scroll"><table><thead><tr><th>Goal</th><th>First payday</th><th>First amount</th><th>Total extra</th><th>Projected finish</th></tr></thead><tbody>
-   ${h.roadmap.map(([k,d,v,end,total])=>`<tr><th>${esc(k)}</th><td>${jump(d)}</td><td>${usd(v)}</td><td>${usd(total)}</td><td>${jump(end)}</td></tr>`).join('')}
+   ${revisedRoadmap.map(([k,d,v,end,total])=>`<tr><th>${esc(k)}</th><td>${goalDate(d)}</td><td>${usd(v)}</td><td>${usd(total)}</td><td>${goalDate(end)}</td></tr>`).join('')}
    </tbody></table></div></section>${external()}`
  }
  function journal(){

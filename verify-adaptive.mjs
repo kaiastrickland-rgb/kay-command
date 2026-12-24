@@ -39,3 +39,14 @@ m.set('2030-01-01/a7',{status:'pending',amount:48});
 assert.equal(at(run(revised),0).confirmed,0);assert.equal(at(run(revised),0).lines.a2.amount,0);
 assert.equal(JSON.stringify(original),before);
 console.log('PASS: cent-exact change, conditional remaining allocation, correction, undo, pending, future reflow, protected extras priority, cash-gap warning; original plan immutable');
+// Confirmed excess against a reallocation reduces the same creditor's next projected allocation.
+const base2=[
+period('2030-02-01',{a7:line(100,0),a2:line(0,150),c3:line(0,0)}),
+period('2030-02-08',{a7:line(0,50),a2:line(60,100),c3:line(0,0)})
+];
+base2[0].adjustments=[{status:'conditional',from:'a7',to:'a2',amount:50,mode:'remaining-after-confirmed'}];
+const advanceRecord=(d,id)=>d===base2[0].date&&id==='a7'?{status:'confirmed',amount:50}:d===base2[0].date&&id==='a2'?{status:'confirmed',amount:75}:null;
+const rr=recalibrate(base2,accounts,advanceRecord);
+assert.equal(rr.byDate.get(base2[0].date).bills,125);
+assert.equal(rr.byDate.get(base2[1].date).lines.a2.amount,35);
+console.log('PASS: same-creditor advance offsets the next projected allocation once');

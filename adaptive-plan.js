@@ -7,7 +7,7 @@ const priority=['a6','c1','c2','c3','c4','c5','a4','a5','a3','a2','a1','a7','a8'
 const order=a=>{const n=priority.indexOf(a.id);return n<0?priority.length:n};
 export function recalibrate(periods,accounts,record){
   const sorted=[...accounts].sort((a,b)=>order(a)-order(b));
-  let changed=false,carry=0,prevGap={},prevOriginal={},prevBalance={},firstChange=null;
+  let changed=false,carry=0,prevGap={},prevOriginal={},prevBalance={},openingOriginal={},openingRevised={},advance={},firstChange=null;
   const lastLogged=periods.filter(p=>accounts.some(a=>['confirmed','pending'].includes(record(p.date,a.id)?.status))).at(-1)?.date;
   const byDate=new Map();
   for(const p of periods){
@@ -43,7 +43,7 @@ export function recalibrate(periods,accounts,record){
       l.pending=r?.status==='pending'?positive(cents(r.amount)):0;
       l.fixed=r?.status==='confirmed';
       // Confirmed means money Kay says she paid, not a certified application. Pending remains a cash commitment.
-      if(l.fixed){l.amount=l.confirmed;l.extra=0;fixedUse+=l.amount}
+      if(l.fixed){l.amount=l.confirmed;l.extra=0;fixedUse+=l.amount;advance[a.id]=(advance[a.id]??0)+positive(l.confirmed-target)}
       else if(l.pending){l.amount=Math.max(target,l.pending);l.extra=0;fixedUse+=l.amount}
       else if(locked||!changed){l.amount=target;l.extra=Math.min(l.originalExtra,target);fixedUse+=target}
       else{l.amount=0;l.extra=0}
@@ -55,7 +55,10 @@ export function recalibrate(periods,accounts,record){
       let available=positive(budget-fixedUse);
       for(const a of sorted){
         const l=lines[a.id];if(l.fixed||l.pending)continue;
-        const base=Math.min(l.need,positive(l.target-l.originalExtra)),n=Math.min(base,available);
+        const base=Math.min(l.need,positive(l.target-l.originalExtra)),credit=Math.min(base,advance[a.id]??0);
+        advance[a.id]=positive((advance[a.id]??0)-credit);
+        l.advanceCredit=credit;
+        const n=Math.min(base-credit,available);
         l.amount=n;available-=n;
       }
       for(const a of sorted){
@@ -63,7 +66,7 @@ export function recalibrate(periods,accounts,record){
         // Only incremental exposure created by the changed plan, not the original pre-existing shortfall.
         // Retain the weekly water cap and reserve/contribution instructions.
         if(a.id==='a6'||a.kind==='reserve'||a.kind==='contribution'||a.kind==='deficit')continue;
-        const incremental=positive(l.need-l.originalGap-l.amount);
+        const incremental=positive(l.need-l.originalGap-l.amount-(l.advanceCredit??0));
         const n=Math.min(incremental,available);l.amount+=n;available-=n;
       }
       // The same workbook already sequences the debt/utilization goals; no new targets.
@@ -73,7 +76,7 @@ export function recalibrate(periods,accounts,record){
         const n=Math.min(l.originalExtra,balanceCap,available);l.amount+=n;l.extra=n;available-=n;
       }
     }
-    let revised=0,unpaid=0,remaining=0,confirmedTotal=0,pendingTotal=0,extraDeferred=0;
+    let revised=0,unpaid=0,remaining=0,confirmedTotal=0,pendingTotal=0,extraDeferred=0,openingVariance=0;
     for(const a of accounts){
       const l=lines[a.id],paymentForDue=l.pending?0:Math.min(l.need,positive(l.amount-l.extra));
       // Existing baseline gaps are unchanged before the first changed allocation.
@@ -86,13 +89,21 @@ export function recalibrate(periods,accounts,record){
       // do not assume that an extra payment reduces principal or carries an installment forward.
       const balanceDelta=(prevBalance[a.id]??0)+l.original-l.amount;
       prevBalance[a.id]=balanceDelta;
+      // Conditional first-to-opening allocation; confirmed lender application remains a separate ledger fact.
+      const opening=positive(cents(a.opening));
+      openingOriginal[a.id]=Math.min(opening,(openingOriginal[a.id]??0)+(a.kind==='reserve'?0:l.original));
+      openingRevised[a.id]=Math.min(opening,(openingRevised[a.id]??0)+(a.kind==='reserve'||l.pending?0:l.amount));
+      openingVariance+=openingOriginal[a.id]-openingRevised[a.id];
       l.projectedBalanceVariance=money(balanceDelta);
       const original=l.original,origExtra=l.originalExtra,originalGap=l.originalGap;
-      lines[a.id]={original:money(original),originalExtra:money(origExtra),originalGap:money(originalGap),amount:money(l.amount),extra:money(l.extra),gap:money(l.gap),confirmed:money(l.confirmed),pending:money(l.pending),remaining:money(positive(l.amount-l.confirmed)),difference:money(l.amount-original),projectedBalanceVariance:l.projectedBalanceVariance};
+      lines[a.id]={original:money(original),originalExtra:money(origExtra),originalGap:money(originalGap),amount:money(l.amount),extra:money(l.extra),gap:money(l.gap),confirmed:money(l.confirmed),pending:money(l.pending),remaining:money(positive(l.amount-l.confirmed)),difference:money(l.amount-original),projectedBalanceVariance:l.projectedBalanceVariance,projectedBalance:Number.isFinite(l.originalBalance)?money(positive(cents(l.originalBalance)+balanceDelta)):null,openingRemaining:money(positive(opening-openingRevised[a.id])),advanceCredit:money(l.advanceCredit??0)};
     }
     carry=before+originalBills-revised;
     const close=cents(p.held)+carry;
-    const result={date:p.date,changed,adjustments,adjustmentInvalid,originalBills:p.bills,bills:money(revised),remaining:money(remaining),confirmed:money(confirmedTotal),pending:money(pendingTotal),opening:money(cents(p.open)+before),pool:money(cents(p.pool)+before),closing:money(close),cashVariance:money(carry),unassigned:money(positive(carry)),fundingGap:money(positive(-close)),unpaid:money(unpaid),extraDeferred:money(extraDeferred),lines};
+    const reserveReduction=positive(-carry);
+    const afterNext=positive(reserveReduction-cents(p.nextGoal));
+    const saved=positive(cents(p.saved)-afterNext),ahead=positive(cents(p.ahead)-positive(afterNext-cents(p.saved)));
+    const result={date:p.date,changed,openingGap:money(positive(cents(p.uncoveredOpening)+openingVariance)),ahead:money(ahead),saved:money(saved),months:p.ahead>0?Math.max(0,p.months*ahead/cents(p.ahead)):0,adjustments,adjustmentInvalid,originalBills:p.bills,bills:money(revised),remaining:money(remaining),confirmed:money(confirmedTotal),pending:money(pendingTotal),opening:money(cents(p.open)+before),pool:money(cents(p.pool)+before),closing:money(close),cashVariance:money(carry),unassigned:money(positive(carry)),fundingGap:money(positive(-close)),unpaid:money(unpaid),extraDeferred:money(extraDeferred),lines};
     byDate.set(p.date,result);
   }
   return {byDate,changed,firstChange};
