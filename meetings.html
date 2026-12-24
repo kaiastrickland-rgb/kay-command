@@ -7,6 +7,24 @@
 <style>
 :root{color-scheme:dark;--bg:#061018;--panel:#0b1720;--line:#284653;--text:#f5f7fa;--muted:#9bb2bf;--cyan:#45d9ff;--mint:#55eeb6;--gold:#f7cd70;--pink:#e6a4f9}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#103448 0,#061018 62%);color:var(--text);font:15px/1.52 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}a{color:var(--cyan)}button,input{font:inherit}button{cursor:pointer}header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:14px;align-items:center;padding:16px max(18px,calc((100vw - 1220px)/2));background:rgba(6,16,24,.93);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.brand{font-size:13px;font-weight:900;letter-spacing:.12em}.brand small{display:block;font-size:10px;color:var(--muted);letter-spacing:.16em}.back{border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-decoration:none;font-size:13px}main{max-width:1220px;margin:auto;padding:30px 18px 60px}h1{font-size:clamp(28px,4.8vw,45px);line-height:1.15;margin:3px 0 8px}h2{font-size:19px;margin:0}h3{font-size:15px;margin:0 0 8px;color:var(--cyan)}p{margin:5px 0 12px}.muted{color:var(--muted)}.eyebrow{color:var(--mint);font-size:11px;font-weight:900;letter-spacing:.18em}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.stat{background:rgba(11,23,32,.92);border:1px solid var(--line);border-radius:15px;padding:12px 18px;min-width:130px}.stat strong{font-size:24px;display:block}.stat span{font-size:11px;color:var(--muted)}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:20px 0}.search{background:#0b1d28;color:var(--text);border:1px solid #345362;border-radius:12px;padding:12px 14px;min-width:180px;flex:1}.search:focus{outline:2px solid var(--cyan)}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{border:1px solid var(--line);color:#c9d8e0;background:#0b1720;border-radius:999px;padding:9px 13px;font-size:12px}.tab[aria-pressed=true]{border-color:var(--cyan);background:#113648;color:#e5faff}.split{display:grid;grid-template-columns:minmax(280px,390px) minmax(0,1fr);gap:14px;align-items:start}.surface{background:rgba(11,23,32,.97);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:330px}.list{max-height:70vh;overflow:auto}.listItem{display:block;width:100%;background:transparent;color:var(--text);text-align:left;border:0;border-bottom:1px solid #1c3745;padding:16px}.listItem:hover,.listItem[aria-current=true]{background:#133341}.title{font-size:14px;font-weight:850;line-height:1.4}.meta{font-size:11px;color:var(--muted);margin-top:8px;display:flex;flex-wrap:wrap;gap:5px 9px}.pill{font-size:10px;padding:2px 7px;border:1px solid #336174;border-radius:100px;color:#bdf0ff}.content{padding:20px}.small{font-size:12px}.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap}.tag{border:1px solid #426b78;border-radius:8px;padding:3px 8px;font-size:11px;color:#c4d9e3}.block{border-top:1px solid var(--line);margin-top:18px;padding-top:17px}.block p{white-space:pre-wrap;line-height:1.6}.entry{padding:11px 12px;margin:8px 0;border:1px solid #254554;background:#0a1d29;border-radius:10px;overflow-wrap:anywhere}.entry strong{display:block;font-size:13px}.entry small{color:var(--muted)}.empty{padding:40px 18px;text-align:center;color:var(--muted)}.good{color:var(--mint)}.warn{color:var(--gold)}.hint{border:1px dashed #4a6171;border-radius:11px;padding:10px 12px;color:var(--muted);font-size:12px;margin-top:14px}.error{border-color:#b95b6a;color:#ffadb9}.summary{color:#e8f0f5;white-space:pre-wrap}.listpoint{margin:7px 0;padding-left:12px;border-left:2px solid #356078;white-space:pre-wrap}button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}@media(max-width:820px){.split{grid-template-columns:1fr}.list{max-height:38vh}main{padding-top:23px}header{padding:14px 16px}}
+
+/* KC-07-UI-02: query saved meeting recaps by category, date and topical evidence. */
+.filterPanel{background:#091b27;border:1px solid #2c4d5f;border-radius:15px;padding:15px 16px;margin:-4px 0 18px;display:grid;gap:12px}
+.filterIntro{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px 14px}
+.filterIntro strong{font-size:13px;color:#d6f4ff;font-weight:850}
+.filterIntro span{font-size:12px;color:#9bb2bf}
+.filterFields{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.filterFields label{display:flex;flex-direction:column;gap:5px;color:#b5cbd5;font-weight:700;font-size:11px;line-height:1.25}
+.filterFields input,.filterFields select{min-height:41px;border:1px solid #375d70;border-radius:9px;background:#0b2533;color:#f4faff;padding:8px 10px;font-size:13px;font-weight:600;max-width:100%}
+.filterFields input{min-width:155px}
+.filterFields select{min-width:225px}
+.filterFields input:focus-visible,.filterFields select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.clearBtn{min-height:41px;border:1px solid #4f7181;border-radius:9px;background:#122e3b;color:#d9edf7;font-weight:800;font-size:12px;padding:9px 14px}
+.filterFeedback{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;color:#a9c2ce;font-size:11px}
+.filterFeedback [role=status]{color:#d5eef9;font-weight:800}
+.filterFeedback .dateHint{color:#93abba}
+@media(max-width:650px){.filterPanel{padding:12px}.filterFields label{flex:1 1 145px}.filterFields input,.filterFields select{width:100%;min-width:0}.clearBtn{width:100%}}
+
 </style>
 </head>
 <body>
@@ -17,6 +35,23 @@
 <p class="muted">Saved meeting recaps, action items, decisions, risks and dependencies in one place. Raw conversations stay out of this view.</p>
 <section class="stats"><div class="stat"><strong id="meetingCount">—</strong><span>Saved meetings</span></div><div class="stat"><strong id="actionCount">—</strong><span>Meeting action items</span></div><div class="stat"><strong id="workCount">—</strong><span>Categorized meetings</span></div></section>
 <div class="toolbar"><input class="search" id="search" type="search" placeholder="Search meeting title, notes or project…" aria-label="Search meetings"><div class="tabs" role="group" aria-label="Filter meetings"><button class="tab" data-filter="all" aria-pressed="true">All</button><button class="tab" data-filter="orion" aria-pressed="false">🚀 Project Orion</button><button class="tab" data-filter="kroger-other" aria-pressed="false">🛒 Kroger Other</button><button class="tab" data-filter="vice" aria-pressed="false">💼 VICE</button><button class="tab" data-filter="better-systems" aria-pressed="false">🧩 Better Systems</button><button class="tab" data-filter="other-business" aria-pressed="false">📂 Other Business</button><button class="tab" data-filter="personal" aria-pressed="false">🏠 Personal</button><button class="tab" data-filter="needs-review" aria-pressed="false">⚠️ Needs Review</button></div></div>
+<section class="filterPanel" aria-label="Filter meetings within the selected category">
+  <div class="filterIntro"><strong>Find a meeting</strong><span>Choose a category above, then narrow by date, topic, or keywords.</span></div>
+  <div class="filterFields">
+    <label for="dateFrom">From date <input type="date" id="dateFrom" aria-label="Meeting date from"></label>
+    <label for="dateTo">To date <input type="date" id="dateTo" aria-label="Meeting date through"></label>
+    <label for="topicFilter">Topic <select id="topicFilter" aria-label="Meeting topic">
+      <option value="all">All topics</option>
+      <option value="testing">Testing / UAT / SIT</option>
+      <option value="tm">TM / TMS / Transportation</option>
+      <option value="program">Program / PMO / Governance</option>
+      <option value="risks">Risks / Issues / Blockers</option>
+      <option value="decisions">Decisions / Dependencies</option>
+    </select></label>
+    <button type="button" id="clearFilters" class="clearBtn">Clear filters</button>
+  </div>
+  <div class="filterFeedback"><span id="filterResultCount" role="status" aria-live="polite">Loading meeting results…</span><span id="filterDateInfo" class="dateHint">Dates use Eastern Time.</span></div>
+</section>
 <div id="notice" role="status" class="hint" style="display:none"></div>
 <div class="split"><section class="surface"><div id="meetingList" class="list"><div class="empty">Loading saved meetings…</div></div></section><section class="surface"><div id="detail" class="content"><div class="empty">Select a meeting to read its notes.</div></div></section></div>
 </main>
@@ -26,18 +61,75 @@ const supabase=createClient('https://najlvczgxwvqjvpvfzji.supabase.co','sb_publi
 const $=s=>document.getElementById(s);
 const CATEGORY_KEYS={'orion':'Project Orion','kroger-other':'Kroger Other','vice':'VICE','better-systems':'Better Systems','other-business':'Other Business','personal':'Personal','needs-review':'Needs Review'};
 const rawFilter=new URLSearchParams(location.search).get('group')||'all';
-let meetings=[],projects=[],related={actions:[],risks:[],decisions:[],dependencies:[],followups:[]},currentId=null,activeFilter=rawFilter==='project-orion'?'orion':(CATEGORY_KEYS[rawFilter]?rawFilter:'all'),query='',currentUserId=null;
+const urlOptions=new URLSearchParams(location.search);
+const TOPIC_FILTERS=new Set(['all','testing','tm','program','risks','decisions']);
+let meetings=[],projects=[],related={actions:[],risks:[],decisions:[],dependencies:[],followups:[]},currentId=null,
+ activeFilter=rawFilter==='project-orion'?'orion':(CATEGORY_KEYS[rawFilter]?rawFilter:'all'),
+ query=String(urlOptions.get('q')||'').trim().toLowerCase(),
+ topicFilter=TOPIC_FILTERS.has(urlOptions.get('topic'))?urlOptions.get('topic'):'all',
+ dateFrom=/^\d{4}-\d{2}-\d{2}$/.test(urlOptions.get('from')||'')?urlOptions.get('from'):'',
+ dateTo=/^\d{4}-\d{2}-\d{2}$/.test(urlOptions.get('to')||'')?urlOptions.get('to'):'',
+ currentUserId=null;
 function node(tag,txt,cls){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined&&txt!==null)x.textContent=String(txt);return x}
 function append(parent,...kids){kids.filter(Boolean).forEach(x=>parent.appendChild(x));return parent}
 function formatDate(s){if(!s)return 'Date not recorded';const d=new Date(s);return Number.isNaN(+d)?s:d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}
 function projectName(m){return projects.find(x=>x.id===m.project_id)?.name||''}
 function categoryFor(m){const x=String(m.meeting_category||'').trim();return Object.values(CATEGORY_KEYS).includes(x)?x:'Needs Review'}
 function isWork(m){return ['Project Orion','Kroger Other','VICE','Better Systems','Other Business'].includes(categoryFor(m))}
-function filtered(){return meetings.filter(m=>{if(activeFilter!=='all'&&categoryFor(m)!==CATEGORY_KEYS[activeFilter])return false;let blob=[m.title,m.executive_summary,projectName(m),categoryFor(m),JSON.stringify(m.key_points||'')].join(' ').toLowerCase();return blob.includes(query)})}
+const eastDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+function easternMeetingDate(raw){
+ if(!raw)return '';
+ const d=new Date(raw);if(!Number.isFinite(d.getTime()))return '';
+ const parts=Object.fromEntries(eastDateFormat.formatToParts(d).map(p=>[p.type,p.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+}
+const topicMatchers={
+ testing:/\b(?:test(?:ing|s|ed)?|uat|sit|e2e|qa|quality assurance|quality control|defects?|validation|test environments?|end.to.end)\b/i,
+ tm:/\b(?:tm|tms|transportation management(?: system)?|transport management|transportation systems?)\b/i,
+ program:/\b(?:program(?:me)?|program[- ]level|pmo|governance|portfolio|steering|integrated (?:plan|schedule|timeline|delivery)|cross[- ]workstream|enterprise[- ]wide|raids?)\b/i,
+ risks:/\b(?:risk(?:s)?|issue(?:s)?|blocker(?:s)?|mitigation(?:s)?|escalation(?:s)?|raids?)\b/i,
+ decisions:/\b(?:decision(?:s)?|dependency|dependencies|approval(?:s)?|sign[- ]off|decision log)\b/i
+};
+function meetingSearchText(m){
+ const relatedText=['actions','risks','decisions','dependencies','followups'].flatMap(type=>(related[type]||[])
+  .filter(r=>r.meeting_id===m.id).map(r=>JSON.stringify(r)));
+ return [m.title,m.executive_summary,projectName(m),categoryFor(m),m.meeting_type,m.workspace,
+  JSON.stringify(m.key_points||''),...relatedText].filter(Boolean).join(' ');
+}
+function filtered(){
+ if(dateFrom&&dateTo&&dateFrom>dateTo)return [];
+ return meetings.filter(m=>{
+  if(activeFilter!=='all'&&categoryFor(m)!==CATEGORY_KEYS[activeFilter])return false;
+  const day=easternMeetingDate(m.started_at||m.created_at);
+  if(dateFrom&&(!day||day<dateFrom))return false;
+  if(dateTo&&(!day||day>dateTo))return false;
+  const content=meetingSearchText(m);
+  if(topicFilter!=='all'&&!topicMatchers[topicFilter]?.test(content))return false;
+  return !query||content.toLowerCase().includes(query);
+ });
+}
+function updateResultCount(rows){
+ const label=activeFilter==='all'?'All categories':CATEGORY_KEYS[activeFilter];
+ $('filterResultCount').textContent=rows.length+' meeting'+(rows.length===1?'':'s')+' found · '+label;
+ $('filterDateInfo').textContent=dateFrom&&dateTo&&dateFrom>dateTo?
+  'From date must be on or before To date.':
+  'Meeting dates use Eastern Time · '+(dateFrom||dateTo?'date filter active':'all dates');
+}
+function syncFilteredView(){
+ const matches=filtered();
+ renderList();
+ if(!matches.length){
+  currentId=null;
+  $('detail').replaceChildren(node('div',dateFrom&&dateTo&&dateFrom>dateTo?
+   'The From date is after the To date. Adjust your dates.':'No meetings match these filters. Try another date, topic, or search term.','empty'));
+  return;
+ }
+ if(!matches.some(m=>m.id===currentId))selectMeeting(matches[0].id);
+}
 function showNotice(s,isError=false){$('notice').style.display='block';$('notice').className='hint'+(isError?' error':'');$('notice').textContent=s}
 function rows(name,id){return related[name].filter(a=>a.meeting_id===id)}
 function clear(el){el.replaceChildren()}
-function renderList(){const list=$('meetingList');clear(list);const filteredList=filtered();if(!filteredList.length){list.append(node('div','No saved meetings match this view.','empty'));return}for(const m of filteredList){let b=node('button',null,'listItem');b.type='button';b.setAttribute('aria-current',m.id===currentId?'true':'false');append(b,node('div',m.title||'Untitled meeting','title'));let meta=node('div',null,'meta');append(meta,node('span',formatDate(m.started_at||m.created_at)));let p=projectName(m);if(p)append(meta,node('span',p));append(meta,node('span',categoryFor(m),'pill'));append(meta,node('span',(m.source||'Meeting').toUpperCase(),'pill'));const actionNum=rows('actions',m.id).length;if(actionNum)append(meta,node('span',actionNum+' action'+(actionNum===1?'':'s'),'pill'));append(b,meta);b.onclick=()=>selectMeeting(m.id);list.append(b)}}
+function renderList(){const list=$('meetingList');clear(list);const filteredList=filtered();updateResultCount(filteredList);if(!filteredList.length){list.append(node('div','No saved meetings match this view.','empty'));return}for(const m of filteredList){let b=node('button',null,'listItem');b.type='button';b.setAttribute('aria-current',m.id===currentId?'true':'false');append(b,node('div',m.title||'Untitled meeting','title'));let meta=node('div',null,'meta');append(meta,node('span',formatDate(m.started_at||m.created_at)));let p=projectName(m);if(p)append(meta,node('span',p));append(meta,node('span',categoryFor(m),'pill'));append(meta,node('span',(m.source||'Meeting').toUpperCase(),'pill'));const actionNum=rows('actions',m.id).length;if(actionNum)append(meta,node('span',actionNum+' action'+(actionNum===1?'':'s'),'pill'));append(b,meta);b.onclick=()=>selectMeeting(m.id);list.append(b)}}
 function addSection(parent,heading,items,render){if(!items.length)return;const wrap=node('section',null,'block');wrap.append(node('h3',heading));items.forEach(it=>wrap.append(render(it)));parent.append(wrap)}
 function makeEntry(text,meta){let x=node('div',null,'entry');append(x,node('div',text||'Not specified'));if(meta)append(x,node('small',meta));return x}
 function flattenPoints(points){if(!points)return[];if(typeof points==='string')return[points];if(Array.isArray(points))return points.flatMap(flattenPoints);if(typeof points==='object')return Object.entries(points).flatMap(([k,v])=>{if(v===null||v===undefined)return[];if(typeof v==='string'||typeof v==='number')return [k+': '+v];return flattenPoints(v).map(x=>k+': '+x)});return[String(points)]}
@@ -59,10 +151,34 @@ const [m,p]=await Promise.all([supabase.from('kay_meetings').select('id,title,so
 if(m.error)throw m.error;if(p.error)throw p.error;meetings=m.data||[];projects=p.data||[];currentUserId=user.id;
 const ids=meetings.map(x=>x.id);
 if(ids.length){const types={actions:'kay_meeting_actions',risks:'kay_meeting_risks',decisions:'kay_meeting_decisions',dependencies:'kay_meeting_dependencies',followups:'kay_meeting_followups'};const results=await Promise.all(Object.entries(types).map(async ([name,table])=>{const result=await supabase.from(table).select('*').eq('user_id',user.id).in('meeting_id',ids);return{name,data:result.data,error:result.error}}));for(const r of results){if(r.error)showNotice('Some meeting details could not be loaded: '+r.name,true);else related[r.name]=r.data||[]}}
-$('meetingCount').textContent=meetings.length;$('actionCount').textContent=related.actions.length;$('workCount').textContent=meetings.filter(m=>categoryFor(m)!=='Needs Review').length;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===activeFilter?'true':'false'));renderList();let selected=decodeURIComponent(location.hash.slice(1));let first=meetings.find(m=>m.id===selected)||filtered()[0];if(first)selectMeeting(first.id);else $('detail').replaceChildren(node('div','Your meeting recaps will appear here after processing.','empty'));
+$('meetingCount').textContent=meetings.length;$('actionCount').textContent=related.actions.length;$('workCount').textContent=meetings.filter(m=>categoryFor(m)!=='Needs Review').length;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===activeFilter?'true':'false'));let selected=decodeURIComponent(location.hash.slice(1));let first=filtered().find(m=>m.id===selected)||filtered()[0];if(first){currentId=first.id;selectMeeting(first.id);}else syncFilteredView();
 }catch(e){showNotice('Unable to load the Meeting Library: '+(e.message||String(e)),true);$('meetingList').replaceChildren(node('div','Could not retrieve meeting notes.','empty'))}}
-document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderList();const first=filtered()[0];if(first&&(!filtered().some(x=>x.id===currentId)))selectMeeting(first.id)}));
-$('search').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();renderList();const first=filtered()[0];if(first&&(!filtered().some(x=>x.id===currentId)))selectMeeting(first.id)});
+function updateFilterUrl(){
+ const url=new URL(location.href);
+ if(activeFilter==='all')url.searchParams.delete('group');else url.searchParams.set('group',activeFilter);
+ for(const [key,value] of [['q',query],['from',dateFrom],['to',dateTo],['topic',topicFilter==='all'?'':topicFilter]]){
+  if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
+ }
+ history.replaceState(null,'',url.pathname+url.search+url.hash);
+}
+$('search').value=urlOptions.get('q')||'';
+$('dateFrom').value=dateFrom;
+$('dateTo').value=dateTo;
+$('topicFilter').value=topicFilter;
+document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
+ activeFilter=b.dataset.filter;
+ document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+ syncFilteredView();updateFilterUrl();
+}));
+$('search').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();syncFilteredView();updateFilterUrl();});
+$('dateFrom').addEventListener('change',e=>{dateFrom=e.target.value;syncFilteredView();updateFilterUrl();});
+$('dateTo').addEventListener('change',e=>{dateTo=e.target.value;syncFilteredView();updateFilterUrl();});
+$('topicFilter').addEventListener('change',e=>{topicFilter=e.target.value;syncFilteredView();updateFilterUrl();});
+$('clearFilters').addEventListener('click',()=>{
+ query='';dateFrom='';dateTo='';topicFilter='all';
+ $('search').value='';$('dateFrom').value='';$('dateTo').value='';$('topicFilter').value='all';
+ syncFilteredView();updateFilterUrl();
+});
 load();
 </script>
 </body></html>
