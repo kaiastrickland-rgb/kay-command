@@ -127,3 +127,10 @@ body:has(#kay-paydays[open]){overflow:hidden}
 }
 
 @media(max-width:690px){#kay-paydays header .kp-toolbar nav{display:grid;overflow:visible}#kay-paydays header nav button{font-size:.875rem;min-height:39px}}
+
+
+#kay-paydays .kp-checkpoint{background:#102a3b;border:1px solid #31586f;border-left:4px solid #6fbfe8;border-radius:12px}
+#kay-paydays .kp-checkpoint summary{padding:11px 15px;color:#e6f3fc;cursor:pointer}
+#kay-paydays .kp-checkpoint summary b{display:inline-block;margin-right:10px;color:#c4e9ff;font-size:.92rem}
+#kay-paydays .kp-checkpoint summary strong{font-size:.85rem;text-decoration:underline;margin-left:12px;color:#8cdbff}
+#kay-paydays .kp-checkpoint td small{display:block;color:#adc3d2;font-size:.78rem}
