@@ -1,5 +1,5 @@
 // Receives the authenticated plan in memory. Confirmations never replace forecast values.
-export function calendar({periods, accounts, selected, record, usd, day, esc}) {
+export function calendar({periods, accounts, selected, record, summary, usd, day, esc}) {
   if (!periods.length) return '<p class="kgrid-empty">No paydays loaded.</p>';
   const num = Number.isFinite;
   const dash = '<span class="kgrid-dash">—</span>';
@@ -7,6 +7,7 @@ export function calendar({periods, accounts, selected, record, usd, day, esc}) {
   const pct = n => num(n) ? (100 * n).toFixed(1) + '%' : dash;
   const sel = periods.findIndex(p => p.date === selected?.date);
   const line = (p, a) => p.lines[a.id] || {};
+  const actual = new Map(periods.map(p=>[p.date,summary(p)]));
   const all = (a,k) => periods.some(p => num(line(p,a)[k]));
   const sub = (label, cls='') => '<small class="kgrid-sub '+cls+'">'+label+'</small>';
   const tag = (key, label) => '<span class="kgrid-tag kgrid-'+key+'">'+label+'</span>';
@@ -20,10 +21,11 @@ export function calendar({periods, accounts, selected, record, usd, day, esc}) {
   const log = (p,id,kind) => {
     const r = record(p.date,id);
     if (!r || !num(r.amount)) return '';
-    if (r.status === 'pending') return sub('Pending '+money(r.amount),'kgrid-pending');
+    const remaining=actual.get(p.date)?.lines[id]?.remaining;
+    if (r.status === 'pending') return sub('Pending '+money(r.amount),'kgrid-pending')+(remaining>0?sub('To log '+money(remaining)):'');
     if (r.status !== 'confirmed') return '';
     const action = kind === 'reserve' ? 'Held' : kind === 'saving' ? 'Saved' : kind === 'deficit' ? 'Added' : 'Paid';
-    return sub('✓ '+action+' '+money(r.amount),'kgrid-logged');
+    return sub('✓ '+action+' '+money(r.amount),'kgrid-logged')+(remaining>0?sub('To log '+money(remaining)):'');
   };
   const cells = fn => periods.map((p,i) => '<td'+(i===sel?' class="kgrid-selected"':'')+'>'+fn(p,i)+'</td>').join('');
   const row = (label, fn, note='', cls='') => '<tr class="kgrid-row '+cls+'"><th scope="row">'+esc(label)+(note ? sub(esc(note)) : '')+'</th>'+cells(fn)+'</tr>';
@@ -67,7 +69,7 @@ export function calendar({periods, accounts, selected, record, usd, day, esc}) {
     row(a.name,p=>line(p,a).extra>0?money(line(p,a).extra):dash,'Extra included above')
   ).join('');
   return '<section class="kgrid" aria-label="Full payday calendar">'+kgridStyles+
-    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Main amounts are forecasts. Recorded amounts appear below each plan.</div>'+
+    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Forecasts remain separate; live actuals and remaining-to-log totals update from the latest payment records.</div>'+
     '<div class="kgrid-legend"><span>Forecast markers</span>'+tag('clear','Clear')+' arrears '+tag('time','On time')+' next cycle '+tag('one','1M')+tag('two','2M')+' months reserved</div>'+
     '<div class="kgrid-scroll" role="region" aria-label="Scrollable payment plan" tabindex="0"><table aria-label="Conditional plan by payday">'+
     '<thead><tr><th scope="col">Payday <span>Eastern time</span></th>'+headers+'</tr></thead><tbody>'+
@@ -78,6 +80,13 @@ export function calendar({periods, accounts, selected, record, usd, day, esc}) {
     amountRow('Bill cash','pool','Includes carryover',true)+
     bills+
     amountRow('Bills & provisions','bills','Includes all extras',true)+
+    band('Live payment tracking')+
+    row('Payments logged',p=>money(actual.get(p.date).paid),'Kay confirmed','kgrid-total')+
+    row('Provisions logged',p=>money(actual.get(p.date).provisions),'Excludes separate savings')+
+    row('Recorded against plan',p=>money(actual.get(p.date).covered),'Capped by individual line')+
+    row('Remaining to log',p=>money(actual.get(p.date).remaining),'Pending is not confirmation','kgrid-total')+
+    row('Pending confirmation',p=>money(actual.get(p.date).pendingPlan),'Not deducted')+
+    row('Over / outside plan',p=>money(actual.get(p.date).over),'Not applied to another bill')+
     row('Uncovered bills',p=>p.openDue>0?'<span class="kgrid-gap">'+money(p.openDue)+'</span>':money(p.openDue),'Through Tuesday')+
     amountRow('Opening catch-up','uncoveredOpening','Remaining from start')+
     band('Get ahead')+extra+
@@ -140,3 +149,4 @@ const kgridStyles = `<style>
 .kgrid .kgrid-legend{font-size:.8rem}
 }
 </style>`;
+
