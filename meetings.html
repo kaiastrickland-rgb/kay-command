@@ -44,7 +44,7 @@
       <option value="all">All topics</option>
       <option value="testing">Testing / UAT / SIT</option>
       <option value="tm">TM / TMS / Transportation</option>
-      <option value="program">Program / PMO / Governance</option>
+      <option value="program">Program-level / PMO / Cross-workstream</option>
       <option value="risks">Risks / Issues / Blockers</option>
       <option value="decisions">Decisions / Dependencies</option>
     </select></label>
@@ -86,7 +86,7 @@ function easternMeetingDate(raw){
 const topicMatchers={
  testing:/\b(?:test(?:ing|s|ed)?|uat|sit|e2e|qa|quality assurance|quality control|defects?|validation|test environments?|end.to.end)\b/i,
  tm:/\b(?:tm|tms|transportation management(?: system)?|transport management|transportation systems?)\b/i,
- program:/\b(?:program(?:me)?|program[- ]level|pmo|governance|portfolio|steering|integrated (?:plan|schedule|timeline|delivery)|cross[- ]workstream|enterprise[- ]wide|raids?)\b/i,
+ program:/\b(?:program[- ](?:wide|level)|cross[- ]workstream|multi[- ]workstream|pmo|portfolio|steering(?: committee| group)?|integrated (?:program|plan|schedule|timeline|delivery)|enterprise[- ]wide|executive (?:decisions?|governance)|governance framework|critical path|release (?:plan|readiness)|program (?:risk|status|milestone|timeline|readiness|governance|management|plan|strategy|leadership|tracking))\b/i,
  risks:/\b(?:risk(?:s)?|issue(?:s)?|blocker(?:s)?|mitigation(?:s)?|escalation(?:s)?|raids?)\b/i,
  decisions:/\b(?:decision(?:s)?|dependency|dependencies|approval(?:s)?|sign[- ]off|decision log)\b/i
 };
