@@ -821,6 +821,7 @@ body.resumeTileOpen{overflow:hidden}
 .resumeRetargetBtn{margin-top:8px!important;border:1px solid #477b9a!important;border-radius:10px!important;background:#142e3c!important;color:#cee7f5!important;padding:9px 13px!important;font-size:12px!important;font-weight:800}
 
 </style>
+<link rel="stylesheet" href="/paydays.css">
 </head>
 <body>
 <div class="shell">
@@ -943,15 +944,15 @@ body.resumeTileOpen{overflow:hidden}
     </section>
 
 
-    <section id="moneySnapshotCard" class="card trio financeEntry" title="Open Financial Command Center">
-      <div class="cardHeader"><div><div class="cardTitle">💰 Money Snapshot</div><div class="cardSub">Private by default</div></div><span id="financeBadge" class="badge">LINKING</span></div>
+    <section id="moneySnapshotCard" class="card trio financeEntry" title="Open Finance dashboard">
+      <div class="cardHeader"><div><div class="cardTitle">💰 Finance · Money Snapshot</div><div class="cardSub">Private by default</div></div><span id="financeBadge" class="badge">LINKING</span></div>
       <div class="trioBody">
         <div class="moneyBoxes">
           <div class="moneyBox"><div id="availableCash" class="moneyVal">—</div><div class="moneyLabel">Navy spending cash</div></div>
           <div class="moneyBox"><div id="upcomingBills" class="moneyVal">—</div><div id="sequenceSnapshotLabel" class="moneyLabel">Sequence connected snapshot</div></div>
         </div>
         <div id="financeReconcileNote" class="financeReconcileNote hidden"></div>
-        <div class="financeEntryHint">Tap to open Financial Command Center →</div>
+        <button type="button" class="financeEntryHint" style="background:transparent;border:0;font-size:14px;text-align:left;padding:4px 0">Open Finance dashboard</button>
       </div>
     </section>
 
@@ -1189,8 +1190,8 @@ body.resumeTileOpen{overflow:hidden}
   <div class="modalTop">
    <div>
     <div class="sectionLabel">FINANCIAL COMMAND CENTER</div>
-    <div class="modalTitle">Recovery + Westlake Payoff</div>
-    <div class="modalMeta">Plan vs actual · Sequence buckets · alerts · accountability</div>
+    <div class="modalTitle">Previous plan &amp; account activity</div>
+    <div class="modalMeta">Earlier schedules are for reference. Use the Finance dashboard for the current payday plan.</div>
    </div>
    <button id="financeClose" class="btn">✕</button>
   </div>
@@ -1750,6 +1751,7 @@ function applySignedInSession(session){
  if(!state.user)return false;
  $('authModal').classList.remove('show');
  $('emailChip').textContent=state.user.email||'signed in';
+ if(location.hash==='#finance')queueMicrotask(()=>showPaydays(false));
  return true;
 }
 
@@ -2819,7 +2821,33 @@ function openFinance(){
  renderFinanceCenter();
  $('financeModal').classList.add('show');
 }
-$('moneySnapshotCard').onclick=openFinance;
+let paydayPanel=null,paydayOpening=false;
+function removePaydayHash(){
+ if(location.hash==='#finance')history.replaceState(history.state,'',location.pathname+location.search);
+}
+async function showPaydays(push=true){
+ if(paydayOpening)return;
+ if(!state.user){$('authModal').classList.add('show');return;}
+ const requested=state.user.id;
+ paydayOpening=true;
+ try{
+   if(!paydayPanel){
+     const {mount}=await import('/paydays.js');
+     if(requested!==state.user?.id)return;
+     paydayPanel=mount({db:supabase,user:()=>state.user,historyView:openFinance,projectView:()=>{
+       const project=state.projects.find(p=>p.name==='Personal Finance');
+       if(project)openProject(project.id);else alert('Project tasks are still loading. Refresh Kay Command and reopen Finance.');
+     },onClose:removePaydayHash});
+   }
+   if(push&&location.hash!=='#finance')history.replaceState(history.state,'','#finance');
+   paydayPanel.open();
+ }catch(e){alert('Finance could not load. Refresh Kay Command and try again.');}
+ finally{paydayOpening=false}
+}
+$('moneySnapshotCard').onclick=()=>showPaydays();
+window.addEventListener('hashchange',()=>{if(location.hash==='#finance')showPaydays(false);else paydayPanel?.clear()});
+window.addEventListener('pageshow',e=>{if(e.persisted)paydayPanel?.refresh()});
+
 $('financeClose').onclick=()=>$('financeModal').classList.remove('show');
 $('financeModal').onclick=e=>{if(e.target===$('financeModal'))$('financeModal').classList.remove('show')};
 
@@ -3197,7 +3225,7 @@ function renderProjects(){
     <td>${done}/${total}${pi.tasks.length?'<div class="cardSub">plan</div>':''}</td>
     <td>${esc(p.next_move||p.details||'—')}</td>
    </tr>`}).join('');
- document.querySelectorAll('.projectRowClickable').forEach(r=>r.onclick=()=>openProject(r.dataset.project));
+ document.querySelectorAll('.projectRowClickable').forEach(r=>r.onclick=()=>state.projects.find(p=>String(p.id)===r.dataset.project)?.name==='Personal Finance'?showPaydays():openProject(r.dataset.project));
 }
 
 function renderProjectItems(items,kind){
@@ -3863,6 +3891,7 @@ supabase.auth.onAuthStateChange((event,session)=>{
    applySignedInSession(session);
    if(!authBooting && first)setTimeout(loadAll,0);
  }else if(event==='SIGNED_OUT'){
+   paydayPanel?.clear();
    state.user=null;
    if(!authBooting)$('authModal').classList.add('show');
  }

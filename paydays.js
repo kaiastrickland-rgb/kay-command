@@ -1,0 +1,285 @@
+import {calendar} from './payday-grid.js';
+const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),usd=n=>Number.isFinite(n)?dollars.format(n):'—';
+const round=n=>Math.round(n*100)/100;
+const pct=n=>Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
+const eastern=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'});
+const day=s=>!s?'—':/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'}):esc(s);
+const stamp=s=>new Date(s).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
+const bar=n=>`<span class="kp-track"><i style="width:${Math.min(100,Math.max(0,100*n))}%"></i></span>`;
+const link=(url,label)=>url&&/^https:\/\/[^/]+\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Open ${esc(label)} in a new tab">${esc(label)}<svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2h4v4M14 2 7 9M7 3H2v11h11V9"/></svg></a>`:esc(label);
+const sum=(rows,fn)=>round(rows.reduce((n,r)=>n+(fn(r)||0),0));
+const moneyInput=(label,name,value,required=false)=>`<label>${esc(label)}<input type="number" inputmode="decimal" min="${required?'.01':'0'}" step=".01" max="9999999.99" name="${name}" value="${esc(value)}" ${required?'required':''}></label>`;
+const jump=(date,title=day(date))=>`<button class="kp-link" data-week="${esc(date)}">${title}</button>`;
+
+export function mount({db,user,historyView,projectView,onClose}) {
+ const host=document.createElement('dialog');
+ host.id='kay-paydays';host.setAttribute('aria-label','Finance dashboard');
+ document.body.append(host);
+ let profile,periods=[],accounts=[],selected,tab='dashboard',map=new Map(),owner,turn=0,loading=false,saving=false,notice='',edit;
+ const $=q=>host.querySelector(q);
+ const key=(date,id)=>date+'/'+id;
+ const latest=(date,id)=>map.get(key(date,id));
+ const record=(date,id)=>{let a=latest(date,id);return a?.status==='void'?null:a};
+ const all=()=>Array.from(map.values()).filter(x=>x.status!=='void');
+ const confirmed=()=>all().filter(x=>x.status==='confirmed');
+ const savings={id:'saving',name:'Separate savings',kind:'saving',verify:'Record only a deposit you already made into separate savings.'};
+ const account=id=>id.startsWith('snapshot.')?{id,name:account(id.slice(9)).name+' balance',kind:'snapshot'}:id==='saving'?savings:accounts.find(a=>a.id===id);
+ const proposed=(p,a)=>a.kind==='saving'?p.save:p.lines[a.id].amount;
+ const bills=p=>accounts.filter(a=>proposed(p,a)>0);
+ const reportable=p=>[...bills(p),...(p.save>0?[savings]:[])];
+ const full=(p,a)=>{let r=record(p.date,a.id);return r?.status==='confirmed'&&r.amount>=proposed(p,a)};
+ const getDefault=()=>periods.slice(1).find(p=>p.date>=eastern())||periods.at(-1);
+ const totalApplied=(id,except)=>sum(confirmed().filter(x=>x.item===id&&x.period!==except),x=>x.applied);
+ const used=a=>Math.min(a.opening,totalApplied(a.id));
+ const newest=id=>confirmed().filter(x=>(x.item===id||x.item==='snapshot.'+id)&&x.balance!=null).sort((a,b)=>b.actual_date.localeCompare(a.actual_date)||b.recorded_at.localeCompare(a.recorded_at))[0];
+ const position=a=>newest(a.id)?.balance??a.start;
+ const progress=(n,t)=>t>0?bar(n/t):'';
+ const info=message=>`<div class="kp-splash"><h2>Finance</h2><p role="status">${esc(message)}</p><button data-action="reload">Reload</button> <button data-action="close">Close</button></div>`;
+ function clear(){
+   ++turn;owner=null;map.clear();periods=[];profile=selected=edit=null;accounts=[];notice='';saving=loading=false;tab='dashboard';
+   host.replaceChildren();if(host.open)host.close();
+ }
+ function close(){clear();onClose()}
+ async function reload(){
+   if(loading||saving||edit)return;
+   const id=user()?.id;if(!id||id!==owner){clear();return}
+   const seq=++turn;loading=true;
+   try{
+     const {data,error}=await db.from('kay_finance_periods').select('period,payload').eq('user_id',id).order('period');
+     if(seq!==turn||user()?.id!==id)return;
+     if(error)throw error;
+     const meta=data.find(x=>x.period==='profile')?.payload, list=data.filter(x=>x.period!=='profile').map(x=>x.payload);
+     if(!meta||list.length<2||list.length!==meta.periodCount||!list.every((p,i)=>p.date===data[i].period&&meta.accounts.every(a=>p.lines[a.id])&&Math.abs(sum(Object.values(p.lines),l=>l.amount)-p.bills)<.005&&Math.abs(p.pool-p.bills-p.held)<.005))throw Error('Plan incomplete');
+     const newMap=new Map();
+     for(let offset=0;;){
+       const result=await db.from('kay_finance_checks').select('period,item,revision,amount,status,applied,actual_date,recorded_at,balance').eq('user_id',id).order('period').order('item').order('revision').range(offset,offset+399);
+       if(seq!==turn||user()?.id!==id)return;
+       if(result.error)throw result.error;
+       for(const item of result.data)newMap.set(key(item.period,item.item),item);
+       offset+=result.data.length;if(result.data.length<400)break;
+     }
+     map=newMap;profile=meta;periods=list;accounts=meta.accounts;selected=list.find(p=>p.date===selected?.date)||getDefault();notice='';render();
+   }catch(e){if(seq===turn){host.innerHTML=info('The full private plan could not be verified. Refresh your signed-in connection before recording anything.');}}
+   finally{if(seq===turn)loading=false}
+ }
+ function open(){
+   if(!user()?.id)return;
+   if(host.open)return;
+   owner=user().id;host.innerHTML=info('Loading your private plan…');host.showModal();reload()
+ }
+ host.addEventListener('cancel',e=>{e.preventDefault();if(saving)return;if(edit){cancelEdit()}else close()});
+ const nav=[['dashboard','Dashboard'],['week','Wednesday'],['calendar','Full plan'],['accounts','Bills & goals'],['journal','Records']];
+ function header(){
+   const idx=periods.indexOf(selected);
+   return `<header><div class="kp-brand"><div><span class="kp-eyebrow">KAY // COMMAND &nbsp; / &nbsp; FINANCE</span><h1>${esc(profile.title)}</h1></div><button class="kp-close" aria-label="Close finance" data-action="close">×</button></div>
+    <div class="kp-toolbar"><nav>${nav.map(([id,name])=>`<button data-tab="${id}" aria-pressed="${tab===id}">${name}</button>`).join('')}</nav>
+    <div class="kp-select"><button aria-label="Previous period" data-step="-1" ${!idx?'disabled':''}>‹</button><select aria-label="Plan period">${periods.map((p,i)=>`<option value="${p.date}" ${p===selected?'selected':''}>${i?'Wed':'Opening'} · ${day(p.date)}</option>`).join('')}</select><button aria-label="Next period" data-step="1" ${idx===periods.length-1?'disabled':''}>›</button></div>
+    </div></header>`;
+ }
+ function banner(){
+  const h=profile;
+  return `<details class="kp-hold"><summary><b>${esc(h.status)}</b> <span>${usd(h.short)} funding gap through ${day(h.threshold)}</span> <strong>Review blockers</strong></summary>
+    <div class="kp-padded"><p>${usd(h.need)} needed − ${usd(h.available)} conditional funds. This case includes three weekly water targets. Using the full notice instead puts the gap at ${usd(h.full)}. These are alternative estimates.</p>
+    <div class="kp-list">${h.bridge.filter(r=>r[3]>0).map(r=>`<div><span>${esc(r[0])}</span><span class="kp-neg">${usd(r[3])} short</span></div>`).join('')}</div>
+    ${h.actions.map(x=>`<p>${esc(x.replace(/ +\/ +/,' · '))}</p>`).join('')}
+    <p>${esc(accounts.find(a=>a.kind==='contribution')?.name)} · ${usd(h.daddyGap)} still needed by the ${day(h.lastCheck)} payday for ${day(h.daddyDue)}. No extension assumed.</p>
+    <p>Verify cleared funds, any automatic debits, and written protection against loss of insurance, vehicle or service. Checking off a payment changes your records only. It cannot resolve these conditions automatically.</p></div></details>`
+ }
+ function summary(p){
+   let rows=reportable(p),done=rows.filter(a=>full(p,a)).length;
+   const rec=all().filter(x=>x.period===p.date);
+   return {count:rows.length,done,paid:sum(rec.filter(x=>x.status==='confirmed'&&['bill','contribution'].includes(account(x.item)?.kind)),x=>x.amount),pending:sum(rec.filter(x=>x.status==='pending'),x=>x.amount),allocated:sum(rec.filter(x=>x.status==='confirmed'&&!['bill','contribution'].includes(account(x.item)?.kind)),x=>x.amount)}
+ }
+ function tile(name,main,desc,sub,ratio,cls){
+   return `<article class="kp-tile ${cls}"><h3>${name}</h3><div class="kp-value">${main}</div><div class="kp-label">${desc}</div>${bar(ratio)}<div class="kp-sub">${sub}</div></article>`
+ }
+ function dashboard(){
+  const h=profile,p=selected,s=summary(p),paid=confirmed();
+  const applied=sum(accounts,used),saved=sum(paid.filter(x=>x.item==='saving'),x=>x.amount);
+  const open=accounts.filter(a=>a.scope==='open'),base=sum(open,a=>a.limit),reported=sum(open,position),forecast=sum(open,a=>p.lines[a.id].bal);
+  const obligations=accounts.filter(a=>p.lines[a.id].bal!=null);
+  const next=reportable(p).filter(a=>!full(p,a));
+  const loan=accounts.find(a=>a.featured);
+  const balance=newest('saving');
+  const depositsSince=balance?sum(paid.filter(x=>x.item==='saving'&&x.actual_date>balance.actual_date),x=>x.amount):0;
+  const savingsTotal=balance?round(balance.balance+depositsSince):saved;
+  return `<div class="kp-tiles">
+    ${tile('Arrears & catch-up',usd(Math.max(0,round(h.target-applied))),usd(applied)+' applied to '+usd(h.target), 'Projected gap · '+usd(p.uncoveredOpening),applied/h.target,'kp-blue')}
+    ${tile('Separate savings',usd(savingsTotal),balance?'Balance at '+day(balance.actual_date)+(depositsSince?' + later deposits':''):'Logged deposits toward '+usd(h.savings),'Projected · '+usd(p.saved)+' · <button data-snapshot="saving" class="kp-link">Log balance</button>',savingsTotal/h.savings,'kp-mint')}
+    ${tile('Open card utilization',pct(reported/base),usd(reported)+' of '+usd(base)+' listed', 'Projected · '+pct(forecast/base),reported/base,'kp-gold')}
+    ${tile(esc(loan.name)+' balance',usd(position(loan)),newest(loan.id)?'Last entered · '+day(newest(loan.id).actual_date):'Starting payoff estimate','Projected · '+usd(p.lines[loan.id].bal),1-position(loan)/loan.start,'kp-violet')}
+   </div>
+   <div class="kp-meta">Recorded figures use your checkoffs and latest balance entries. Catch-up includes fees and a checking deficit. Savings uses logged deposits until you enter an end-of-day balance, then adds later deposits. Forecasts assume every prior check follows the plan.</div>
+   <div class="kp-layout">
+   <article class="kp-panel kp-weekcard"><div class="kp-eyebrow">${p===periods[0]?'Opening window':'Wednesday'} · ${day(p.date)}</div><h2>${usd(p.pool)} <small>projected bill cash</small></h2>
+     <div class="kp-kv"><span>${s.done} of ${s.count} planned items recorded in full</span><b>${usd(s.paid)} paid</b></div>${progress(s.done,s.count)}
+     <div class="kp-list">${next.slice(0,4).map(a=>`<div><span>${esc(a.name)}</span><b>${usd(proposed(p,a))}</b></div>`).join('')||'<p>No remaining planned items in this window.</p>'}</div>
+     <div class="kp-meta">${next.length>4?(next.length-4)+' more · ':''}${usd(s.pending)} pending · ${usd(s.allocated)} saved, reserved or added</div>
+     <button class="kp-primary" data-tab="week">Review ${p===periods[0]?'opening period':'Wednesday'}</button>
+   </article>
+   <article class="kp-panel"><div class="kp-eyebrow">If every check goes to plan</div><h2>Get ahead</h2>
+     <div class="kp-list">${[['Opening needs funded',h.catchDate],['All bills at zero due',h.clearDate],['First clean cycle',h.cleanDate],['One month reserved',h.oneDate],['Two months reserved',h.twoDate],[esc(loan.name)+' paid off',h.paidDate],[usd(h.savings)+' saved',h.saveDate]].map(([k,d])=>`<div><span>${k}</span>${jump(d)}</div>`).join('')}</div>
+     <p class="kp-meta">Cash reserved is separate from credit on a bill. Earlier goals depend on protection for outstanding arrears. Confirm a dated payoff first.</p>
+     <button data-tab="calendar">Open full plan</button>
+   </article></div>
+   <section class="kp-panel"><h2>Running balances</h2><p class="kp-meta">${day(p.date)} forecast compared with your last recorded balances. Enter the issuer balance when you check off a payment. Interest and fees can change what is owed.</p>
+   <div class="kp-scroll"><table><thead><tr><th>Account</th><th>Last known</th><th>As of</th><th>Projected</th><th>Limit</th><th>Use now</th><th>Plan use</th></tr></thead><tbody>
+   ${obligations.map(a=>`<tr><th>${link(a.url,a.name)}${a.scope==='closed'?'<small>Closed · prior limit</small>':''}</th><td>${usd(position(a))}<small><button class="kp-link" data-snapshot="${a.id}" aria-label="Log balance for ${esc(a.name)}">Log balance</button></small></td><td>${newest(a.id)?day(newest(a.id).actual_date):'Baseline'}</td><td>${usd(p.lines[a.id].bal)}</td><td>${usd(a.limit)}</td><td>${a.limit?pct(position(a)/a.limit):'—'}</td><td>${a.limit?pct(p.lines[a.id].bal/a.limit):'—'}</td></tr>`).join('')}
+   </tbody></table></div>
+   <p class="kp-meta">Open card use divides reported balances by listed limits for ${open.map(x=>esc(x.name)).join(' and ')}. The calendar’s three-card figure includes a closed card’s old limit. The credit line is separate. Neither percentage is a score.</p></section>
+   <section class="kp-panel"><h2>Goal tracking</h2><div class="kp-layout">${[['Wealth goals',h.wealth],['Credit restoration · target '+h.scoreTarget,h.credit]].map(([label,values])=>`<div><div class="kp-kv">${label}<b>${values.join(' / ')}</b></div>${progress(...values)}</div>`).join('')}</div><p class="kp-meta">DR-01 · Confirm arrears and the next full cycle. CR-02 · Match limits, minimums and reporting dates. Checkoffs update recorded activity. Verified milestone counts require reconciliation. Effort · TBD</p></section>`
+ }
+
+ function badge(a,p){
+   const r=record(p.date,a.id),verb=({reserve:'Set aside',saving:'Deposited',deficit:'Added'})[a.kind]||'Paid';
+   const state=!r?'Log '+(a.kind==='bill'?'payment':a.kind==='reserve'?'reserve':a.kind==='saving'?'deposit':'amount'):r.status==='pending'?'Pending':r.amount<proposed(p,a)?'Partial':verb;
+   return `<button type="button" class="kp-check ${r?r.status:''}" data-log="${a.id}" aria-label="${esc(state+' · '+a.name)}"><span>${full(p,a)?'✓':r?'•':''}</span>${state}${r?' · '+usd(r.amount):''}</button>`
+ }
+ function line(a,p){
+   const l=p.lines[a.id]||{amount:p.save};
+   const body=proposed(p,a);
+   return `<div class="kp-row">
+    <div class="kp-name"><b>${link(a.url,a.name)}</b><small>${l.due?'Due '+day(l.due):a.kind==='saving'?'Separate deposit':a.kind==='reserve'?'Set aside only':a.kind==='contribution'?'Target '+day(profile.daddyDue):'Check prior balance'}</small></div>
+    <div class="kp-amount">${body?usd(body):'—'}${l.extra?`<small>Incl. ${usd(l.extra)} extra</small>`:''}</div>
+    <div class="kp-detail">${esc(a.verify)}${l.gap?`<small class="kp-neg">${a.kind==='contribution'?'Still to give':a.kind==='reserve'?'Unfunded':'Still due in plan'} · ${usd(l.gap)}</small>`:''}</div>
+    <div>${badge(a,p)}</div></div>`
+ }
+ function week(){
+   const p=selected,s=summary(p),items=[...accounts,savings];
+   const active=items.filter(a=>proposed(p,a)>0||record(p.date,a.id)),rest=items.filter(a=>!active.includes(a));
+   const cash=[['Opening held',p.open],['Net paycheck',p.pay],['Other income',p.other],['Personal',-p.personal],['Bill cash',p.pool],['Bills & provisions',p.bills],['Closing held',p.held],['Unassigned',p.free]];
+   return `<article class="kp-panel"><div class="kp-kv"><h2>${p===periods[0]?'Opening period':'Wednesday'} · ${day(p.date)}</h2><button data-action="next">Next payday</button></div>
+    <div class="kp-cash">${cash.map(([s,v])=>`<div><small>${s}</small><b>${usd(v)}</b></div>`).join('')}</div>
+    <p class="kp-meta">${p.incomeDate?'Other income expected around '+day(p.incomeDate)+'. ':''}Check cleared funds and pending drafts first. Payroll deductions are already excluded. A funding date does not guarantee arrival.</p>
+    <div class="kp-kv"><b>${s.done} / ${s.count} planned items recorded in full</b><span>${usd(s.paid)} paid · ${usd(s.pending)} pending · ${usd(s.allocated)} separately recorded</span></div>${progress(s.done,s.count)}</article>
+    <section class="kp-panel"><h2>Planned for this check</h2>
+     <div class="kp-meta">Tap a linked name to open its official account portal. Log once after you pay. Reserves, deposits and checking corrections stay separate.</div>
+     ${active.map(a=>line(a,p)).join('')||'<p>No new payments planned.</p>'}
+     <details ${rest.some(a=>p.lines[a.id]?.gap>0||p.lines[a.id]?.due)?'open':''}><summary>Review other accounts · ${rest.length} with no payment planned</summary>
+     <p class="kp-meta">A dash means nothing was allocated. An outstanding bill can still require attention.</p>${rest.map(a=>line(a,p)).join('')}</details>
+    </section>
+    <section class="kp-panel"><h2>Through Tuesday</h2>
+     <p><b class="kp-neg">${usd(p.openDue)} projected uncovered</b> · Includes outstanding water and prior bills. This is a different window from the funding gap above.</p>
+     <p class="kp-meta">Estimated delivery from this date · 4 bank days ${day(p.arrivals[1])} · 7 bank days ${day(p.arrivals[0])}. Confirm the route, cutoff and effective credit date with each payee.</p>
+     <div class="kp-list">${[['Timing',p.timing],['Held for water',p.waterHold],['Future bills',p.ahead],['Savings to date',p.saved],['Next goal',p.nextGoal]].map(([label,x])=>`<div><span>${label}</span><b>${usd(x)}</b></div>`).join('')}</div>
+     <p class="kp-meta">These amounts make up closing cash. A new savings deposit is included in savings to date. Held cash rolls forward only once.</p>
+    </section>${external()}`
+ }
+ function external(){
+   return `<section class="kp-panel"><h2>Outside the bill pool</h2>${profile.outside.map(([name,due,amount,detail,url])=>`<details><summary>${link(url,name)} · ${esc(due)} · ${usd(amount)}</summary><p>${esc(detail)}</p></details>`).join('')}<p class="kp-meta">From the opening statements. Verify these separately. No second paycheck deduction.</p></section>`
+ }
+ function details(){
+  const h=profile,p=selected;
+  return `<article class="kp-panel"><h2>Normal recovery budget</h2>
+   <div class="kp-cash">${[['Bills per month',h.monthly],['Weekly average',h.weekly],['Personal per week',h.personal],['Check margin',h.margin],['Extra per month',h.extra]].map(([k,v])=>`<div><small>${k}</small><b>${usd(v)}</b></div>`).join('')}</div>
+   <p class="kp-meta">Full-check margin before catch-up and one-time obligations. Monthly income enters only when cleared. Reduced checks are in the calendar.</p>
+   </article><section class="kp-panel"><h2>Bill details</h2><p class="kp-meta">Opening statement details · ${stamp(h.asof)}. Expand an account to see balances and the projected milestones. Due amounts can be part of the balance.</p>
+   ${accounts.map(a=>`<details><summary><b>${esc(a.name)}</b> · ${esc(a.statement)} · ${typeof a.dueNow==='number'?usd(a.dueNow):esc(a.dueNow)}</summary>
+   <div class="kp-padded">${a.url?link(a.url,'Open '+a.name):''}<p>${esc(a.note)}</p>
+   <div class="kp-list">${[['Cycle',esc(a.cycle)],['Monthly plan',usd(a.monthly)],['Opening catch-up',usd(a.opening)],['Applied to opening',usd(used(a))],['Remaining from opening',usd(round(a.opening-used(a)))],['Starting balance',usd(a.start)],['Listed APR',a.apr?pct(a.apr):'Check statement'],['Projected reserve · '+day(p.date),usd(p.lines[a.id].reserve)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+   ${a.reference?`<p>${esc(a.reference)}</p>`:''}
+   <h3>Forecast milestones</h3>${a.markers.map(([k,v,d])=>`<div class="kp-kv"><span>${esc(k)} · ${usd(v)}</span>${periods.some(p=>p.date===d)?jump(d):day(d)}</div>`).join('')}
+   </div></details>`).join('')}</section>
+   <section class="kp-panel"><h2>Get ahead</h2><p class="kp-meta">First extra amounts are already in the plan. Credit and principal extras are part of their creditor totals.</p>
+   <div class="kp-scroll"><table><thead><tr><th>Goal</th><th>First payday</th><th>First amount</th><th>Total extra</th><th>Projected finish</th></tr></thead><tbody>
+   ${h.roadmap.map(([k,d,v,end,total])=>`<tr><th>${esc(k)}</th><td>${jump(d)}</td><td>${usd(v)}</td><td>${usd(total)}</td><td>${jump(end)}</td></tr>`).join('')}
+   </tbody></table></div></section>${external()}`
+ }
+ function journal(){
+   return `<section class="kp-panel"><h2>Payment records</h2><p class="kp-meta">Latest entry per account and period. Your checkoffs never initiate transfers or update a lender. Edit the total for a period if a second partial payment posts.</p>
+    ${all().sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at)).map(r=>`<div class="kp-row"><div><b>${esc(account(r.item).name)}</b><small>Plan · ${jump(r.period)}</small></div><div><b>${usd(r.item.startsWith('snapshot.')?r.balance:r.amount)}</b><small>${day(r.actual_date)}</small></div><div class="kp-detail">${r.status==='pending'?'Pending':'Kay confirmed'} · ${stamp(r.recorded_at)}${r.applied?'<small>'+usd(r.applied)+' applied to opening</small>':''}${r.balance!=null&&!r.item.startsWith('snapshot.')?'<small>Balance '+usd(r.balance)+'</small>':''}</div><button data-log="${r.item}" data-period="${r.period}">Edit</button></div>`).join('')||'<p>No new checkoffs recorded since the opening snapshot.</p>'}</section>
+    <article class="kp-panel"><h2>Previous activity</h2><p>Earlier payment records, account snapshots, alerts and tasks are still available. Older scheduled amounts are excluded from this plan.</p><button data-action="history">Open previous finance center</button><button data-action="project">Open project tasks</button></article>`
+ }
+
+ function render(keep=false){
+   const top=keep?$('.kp-body')?.scrollTop:0;
+   const main=tab==='dashboard'?dashboard():tab==='week'?week():tab==='accounts'?details():tab==='journal'?journal():calendar({periods,accounts,selected,record,usd,day,esc});
+   host.innerHTML=header()+`<main class="kp-body">${notice?`<div class="kp-notice" role="status">${esc(notice)}</div>`:''}${banner()}${main}
+    <footer><span>${link(profile.book,profile.source)} · v${profile.version} · ${stamp(profile.asof)}</span>
+    <span>${link(profile.evidence,'Private evidence')} &nbsp; <button class="kp-link" data-action="reload">Refresh</button></span></footer></main>`;
+   $('.kp-body').scrollTop=top||0;
+   if(tab==='calendar'){
+    const th=$('th[data-selected]'),vp=$('.kgrid-scroll');
+    if(th&&vp)vp.scrollLeft+=th.getBoundingClientRect().left-vp.getBoundingClientRect().left-(vp.clientWidth+vp.querySelector('th').offsetWidth-th.offsetWidth)/2;
+   }
+ }
+ function cancelEdit(){const id=edit?.a.id;edit=null;$('.kp-entry')?.remove();if(id)$('button[data-log="'+id+'"]')?.focus()}
+ function entry(a,p){
+  const snap=a.kind==='snapshot';
+  const r=record(p.date,a.id),amount=snap?0:proposed(p,a),left=snap?0:round(Math.max(0,a.opening-totalApplied(a.id,p.date)));
+  const action=({saving:'deposit',reserve:'reserve',deficit:'checking correction',contribution:'contribution'})[a.kind]||'payment';
+  const done=({saving:'Deposited',reserve:'Set aside',deficit:'Added'})[a.kind]||'Paid';
+  const duplicate=all().find(x=>x.item===a.id&&x.period!==p.date&&x.actual_date===eastern());
+  edit={a,p,revision:(latest(p.date,a.id)?.revision||0)+1};
+  host.insertAdjacentHTML('beforeend',`<dialog class="kp-entry" aria-label="Record ${esc(a.name)}"><form>
+    <div class="kp-eyebrow">${day(p.date)} · ${snap?'Balance only':amount?'Plan '+usd(amount):'No amount planned'}</div>
+    <h2>${esc(a.name)}</h2><p>${snap?'Enter the balance shown on your account. This records no payment or deposit. For savings, include deposits made through the end of that day.':'Record a '+action+' you already made. This saves your record only.'}</p>
+    ${!snap&&p.date>eastern()?'<p class="kp-warn">Future payday selected. Only log an early transaction that already happened.</p>':''}
+    ${duplicate?`<p class="kp-warn">Another record today under ${day(duplicate.period)}. Check for a duplicate before saving.</p>`:''}
+    ${!snap&&r?'<p class="kp-warn">Editing this period replaces the recorded total. Include earlier partial amounts in the new total.</p>':''}
+    <label>Status<select name="status"><option value="confirmed">${snap?'Balance':done} · I confirm</option>${snap||a.kind==='reserve'?'':'<option value="pending" '+(r?.status==='pending'?'selected':'')+'>Submitted · pending</option>'}${r?'<option value="void">Undo this record</option>':''}</select></label>
+    <div class="kp-fields">${snap?moneyInput('Account balance','balance',r?.balance??'').replace('name="balance"','required name="balance"'):moneyInput('Actual total for this period','amount',r?.amount??(amount||''),true)}
+    <label>Actual date · ET<input type="date" required name="actual_date" max="${eastern()}" min="${periods[0].date}" value="${r?.actual_date||eastern()}"></label></div>
+    <div class="kp-optional">
+     ${left>0?moneyInput('Of that total, applied to opening catch-up · up to '+usd(left),'applied',r?.applied||'')+'<small>Only enter what went toward the original past-due amount. Blank leaves progress unchanged for a new record.</small>':''}
+     ${p.lines[a.id]?.bal!=null?moneyInput('Issuer balance after posting · optional','balance',r?.balance??'')+'<small>Use the balance shown by the creditor. Leaving this blank keeps the last known figure from other records or the baseline.</small>':''}
+    </div>
+    <p class="kp-error" role="alert"></p>
+    <div class="kp-kv"><button type="button" data-action="cancel">Cancel</button><button type="submit" class="kp-primary">Save record</button></div>
+   </form></dialog>`);
+   const dialog=$('.kp-entry'),form=dialog.querySelector('form');
+   dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();if(!saving)cancelEdit()});
+   const mode=()=>{const status=form.elements.status.value;
+    for(const [selector,cond] of [['.kp-fields',status==='void'],['.kp-optional',status!=='confirmed']]){
+      const group=dialog.querySelector(selector);group.hidden=cond;group.querySelectorAll('input').forEach(i=>i.disabled=cond)
+    }
+    form.querySelector('[type=submit]').textContent=status==='void'?'Confirm undo':'Save record'
+   };form.elements.status.onchange=mode;mode();
+   form.onsubmit=async e=>{
+    e.preventDefault();if(saving||!edit||owner!==user()?.id)return;
+    const values=Object.fromEntries(new FormData(form)),status=values.status;
+    const item={period:p.date,item:a.id,revision:edit.revision,status,amount:Number(values.amount||0),actual_date:values.actual_date||eastern(),applied:Number(values.applied||0),balance:values.balance?Number(values.balance):null};
+    const fail=message=>{form.querySelector('.kp-error').textContent=message};
+    if(item.applied>Math.min(left,item.amount))return fail('Applied amount exceeds the payment or remaining opening need.');
+    if(item.actual_date>eastern()||item.actual_date<periods[0].date)return fail('Use the actual date within the tracking window.');
+    const rev=turn;saving=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{
+      const res=await db.from('kay_finance_checks').insert(item).select('period,item,revision,status,amount,actual_date,applied,balance,recorded_at').single();
+      if(rev!==turn||owner!==user()?.id)return;
+      if(res.error||!res.data)throw res.error||Error('Not saved');
+      map.set(key(p.date,a.id),res.data);
+      notice=status==='void'?'Record undone. No money moved.':a.name+' · '+usd(snap?item.balance:item.amount)+(status==='pending'?' pending.':' recorded.')+' No money moved by Kay Command.';
+      edit=null;render(true)
+    }catch(err){if(rev===turn)fail(err?.code==='23505'?'This item changed elsewhere. Cancel and refresh to see the latest record.':'Save not confirmed. Cancel and refresh before retrying.')}
+    finally{if(rev===turn){saving=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+   }
+ }
+ host.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b||saving)return;
+   const {action,tab:page,step,log,period,week:date,snapshot}=b.dataset;
+   if(action==='cancel')return cancelEdit();
+   if(edit)return;
+   if(action==='close')return close();
+   if(action==='reload')return reload();
+   if(action==='history'){close();historyView();return}
+   if(!profile||loading)return;
+   if(action==='project'){close();projectView();return}
+   if(snapshot)return entry(account('snapshot.'+snapshot),periods.filter(p=>p.date<=eastern()).at(-1)||periods[0]);
+   if(log)return entry(account(log),periods.find(p=>p.date===period)||selected);
+   notice='';
+   if(page)tab=page;
+   else if(step)selected=periods[periods.indexOf(selected)+Number(step)]||selected;
+   else if(date){selected=periods.find(p=>p.date===date)||selected;tab='week'}
+   else if(action==='next')selected=getDefault();
+   else return;
+   render();
+   if(page){const active=$('nav button[aria-pressed=true]');active?.focus({preventScroll:true});active?.scrollIntoView({inline:'nearest',block:'nearest'})}
+ });
+ host.addEventListener('change',e=>{
+   if(e.target.matches('.kp-select select')&&!edit&&!loading){
+    selected=periods.find(p=>p.date===e.target.value)||selected;notice='';render();$('.kp-select select').focus({preventScroll:true})
+   }
+ });
+ return {open,clear,refresh:()=>{if(host.open&&!edit&&!saving)reload()}}
+}

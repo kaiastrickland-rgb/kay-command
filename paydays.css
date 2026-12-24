@@ -1,0 +1,129 @@
+body:has(#kay-paydays[open]){overflow:hidden}
+#kay-paydays{--kp-accent:#66ddff;--kp-sub:#b4c9d6;--kp-rule:#274452;--kp-money:#5ef2bd;--kp-ink:#f3f9fc;--kp-inset:clamp(14px,2.5vw,34px);color-scheme:dark;background:#07131d;color:var(--kp-ink);padding:0;border:1px solid var(--kp-rule);inset:0;width:min(1440px,98vw);max-width:none;height:96vh;height:96dvh;max-height:none;margin:auto;border-radius:20px;line-height:1.45;font-size:1rem;letter-spacing:normal;box-shadow:0 18px 74px #0009;overflow:hidden;font-variant-numeric:tabular-nums}
+#kay-paydays[open]{display:flex;flex-direction:column}
+#kay-paydays::backdrop,#kay-paydays dialog::backdrop{background:#020911de;backdrop-filter:blur(5px)}
+#kay-paydays [hidden]{display:none!important}
+#kay-paydays header{position:static;height:auto;background:linear-gradient(120deg,#0c2634,#0a1b27 62%);border-bottom:1px solid var(--kp-rule);padding:18px var(--kp-inset) 12px}
+#kay-paydays .kp-body{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px var(--kp-inset) 30px;flex:1}
+#kay-paydays .kp-body>*{flex-shrink:0;min-width:0}
+#kay-paydays :is(.kp-brand,.kp-toolbar,.kp-kv,footer,.kp-list>div){display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 14px}
+#kay-paydays :is(h1,h2,h3,p){margin:0;line-height:1.32}
+#kay-paydays h1{font-size:clamp(1.35rem,2.25vw,2rem);letter-spacing:-.035em;padding-top:3px}
+#kay-paydays h2{font-size:1.25rem;letter-spacing:-.025em}
+#kay-paydays h3{font-weight:650;font-size:.95rem}
+#kay-paydays :is(small,.kp-sub,.kp-detail,.kp-label,.kp-meta,footer){font-size:.88rem;color:var(--kp-sub);font-weight:450;line-height:1.5}
+#kay-paydays small{display:block}
+#kay-paydays p{line-height:1.5;margin:9px 0}
+#kay-paydays .kp-eyebrow{text-transform:uppercase;font-size:.78rem;font-weight:740;letter-spacing:.12em;color:var(--kp-accent)}
+#kay-paydays :is(button,select,input){display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:.92rem;line-height:1.25;font-weight:650;letter-spacing:0;color:var(--kp-ink);background:#102b3a;border:1px solid #355463;border-radius:10px;min-height:41px;padding:9px 13px;cursor:pointer;touch-action:manipulation;max-width:100%}
+#kay-paydays :is(button,select):hover{border-color:#77dcf4}
+#kay-paydays :is(button,a,input,select,summary):focus-visible{outline:3px solid var(--kp-accent);outline-offset:2px}
+#kay-paydays button:disabled{opacity:.4;cursor:default}
+#kay-paydays :is(.kp-select,nav){display:flex;align-items:center;gap:5px}
+#kay-paydays nav{overflow:auto;max-width:100%;padding:3px;scrollbar-width:thin}
+#kay-paydays nav button{color:var(--kp-sub);white-space:nowrap;background:none;border:1px solid transparent}
+#kay-paydays nav button[aria-pressed=true]{color:#9deaff;background:#103744;border-color:#227088}
+#kay-paydays .kp-toolbar{margin-top:12px}
+#kay-paydays .kp-close,#kay-paydays .kp-select button{font-size:1.38rem;min-width:41px;padding:5px 9px}
+#kay-paydays select{appearance:none;background:#081a25 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 2l6 6 6-6' fill='none' stroke='%23a8cada' stroke-width='2'/%3E%3C/svg%3E") right 12px center/12px no-repeat;padding-right:34px}
+#kay-paydays .kp-select select{width:212px}
+#kay-paydays .kp-primary{background:#78e4ff;color:#03202c;border-color:#78e4ff;font-weight:750}
+#kay-paydays :is(.kp-link,a){min-height:0;color:var(--kp-accent);background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#447888;font-weight:650}
+#kay-paydays a svg{margin-left:6px;vertical-align:middle}
+#kay-paydays .kp-hold{background:#26181f;border:1px solid #613340;border-radius:12px;border-left:4px solid #ff7f90}
+#kay-paydays details summary{cursor:pointer;padding:14px 0;font-size:.95rem}
+#kay-paydays details+details{border-top:1px solid var(--kp-rule)}
+#kay-paydays .kp-hold summary{padding:11px 15px;color:#ffd8dd}
+#kay-paydays .kp-hold summary b{font-size:.85rem;color:#ff9da9;letter-spacing:.04em;margin-right:10px}
+#kay-paydays .kp-hold summary strong{color:#ffd8dd;text-decoration:underline;font-size:.85rem;margin-left:12px;float:right}
+#kay-paydays .kp-padded{padding:0 16px 14px}
+#kay-paydays .kp-notice{background:#0a342c;border-left:4px solid #62e1b0;padding:12px}
+#kay-paydays .kp-tiles,#kay-paydays .kp-layout,#kay-paydays .kp-fields,#kay-paydays .kp-cash{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#kay-paydays .kp-layout,#kay-paydays .kp-fields{grid-template-columns:1fr 1fr}
+#kay-paydays .kp-cash{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin:8px 0}
+#kay-paydays :is(.kp-tile,.kp-panel){min-width:0;padding:clamp(15px,1.5vw,23px);background:#0c1e2b;border-radius:16px;border:1px solid var(--kp-rule)}
+#kay-paydays .kp-panel{display:flex;flex-direction:column;gap:8px}
+#kay-paydays .kp-panel>button{margin-top:auto;min-height:44px}
+#kay-paydays .kp-blue{--tone:#63d4ff} #kay-paydays .kp-mint{--tone:#55e8ba} #kay-paydays .kp-gold{--tone:#ffce74} #kay-paydays .kp-violet{--tone:#c7afff}
+#kay-paydays .kp-tile{display:flex;flex-direction:column;gap:4px;border-top:2px solid var(--tone)}
+#kay-paydays .kp-tile h3{color:var(--tone)}
+#kay-paydays .kp-value{font-size:clamp(1.55rem,2.1vw,2.1rem);font-weight:730;letter-spacing:-.035em}
+#kay-paydays .kp-label{flex:1}
+#kay-paydays .kp-track{display:block;width:100%;height:5px;border-radius:5px;background:#284352;margin:8px 0;overflow:hidden}
+#kay-paydays .kp-track i{display:block;height:100%;border-radius:5px;background:var(--tone,var(--kp-money))}
+#kay-paydays .kp-list>div{border-bottom:1px solid #1d3848;padding:8px 0;font-size:.93rem}
+#kay-paydays .kp-weekcard h2{font-size:1.85rem;margin-bottom:7px}
+#kay-paydays .kp-weekcard small{display:inline;font-size:1rem}
+#kay-paydays .kp-cash>div{background:#071720;padding:10px;border-radius:9px}
+#kay-paydays .kp-cash b{display:block;margin-top:4px}
+#kay-paydays .kp-scroll{max-width:100%;overflow-x:auto}
+#kay-paydays .kp-scroll table{border-collapse:collapse;width:100%;white-space:nowrap;color:inherit;font-size:.94rem}
+#kay-paydays .kp-scroll :is(td,th){padding:12px 10px;text-align:right;border-bottom:1px solid var(--kp-rule)}
+#kay-paydays .kp-scroll tr th:first-child{text-align:left}
+#kay-paydays .kp-scroll thead th{font-size:.85rem;color:#b9ccdb;background:#102c3c}
+#kay-paydays .kp-row{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(118px,.8fr) 2fr minmax(166px,auto);gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--kp-rule)}
+#kay-paydays .kp-row>div:last-child{justify-self:end}
+#kay-paydays .kp-amount{color:var(--kp-money);font-weight:720}
+#kay-paydays .kp-check span{display:inline-grid;place-items:center;height:18px;width:18px;border-radius:5px;border:1px solid #85acbf}
+#kay-paydays .kp-check.confirmed{color:var(--kp-money);background:#0c302e;border-color:#267356}
+#kay-paydays .kp-warn,#kay-paydays .kp-check.pending{color:#ffda91}
+#kay-paydays .kp-neg,#kay-paydays .kp-error{color:#ff9ca9}
+#kay-paydays .kp-entry,#kay-paydays .kp-splash{padding:22px;margin:auto;background:#0b1e2b;color:var(--kp-ink);border-radius:17px;border:1px solid #345e74;width:min(520px,95vw);max-height:90dvh;overflow:auto}
+#kay-paydays .kp-entry h2{margin-top:7px}
+#kay-paydays .kp-entry label{display:block;color:#d0e3ee;font-size:.92rem;font-weight:600;margin:12px 0 5px;min-width:0}
+#kay-paydays .kp-entry :is(select,input){display:block;width:100%;min-width:0;margin-top:6px;font-size:1rem}
+#kay-paydays .kp-entry input{background:#07151e;cursor:text}
+#kay-paydays .kp-entry .kp-kv{margin-top:18px}
+#kay-paydays footer{padding:8px 0 16px}
+@media(max-width:1020px){
+ #kay-paydays .kp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #kay-paydays .kp-row{grid-template-columns:1fr auto}
+ #kay-paydays .kp-layout{grid-template-columns:1fr}
+ #kay-paydays .kp-amount{text-align:right}
+}
+@media(max-width:690px){
+ #kay-paydays{width:100vw;height:100dvh;border:0;border-radius:0;--kp-inset:12px}
+ #kay-paydays header{padding-block:12px 9px}
+ #kay-paydays .kp-toolbar{gap:6px;margin-top:6px}
+ #kay-paydays .kp-select{width:100%;justify-content:space-between}
+ #kay-paydays .kp-select select{flex:1}
+ #kay-paydays .kp-hold summary strong{float:none;display:block;margin-left:0;margin-top:3px}
+ #kay-paydays .kp-tiles,#kay-paydays .kp-body{gap:9px}
+ #kay-paydays .kp-tile{padding:11px}
+ #kay-paydays .kp-value{font-size:1.34rem}
+ #kay-paydays .kp-row{gap:8px;grid-template-columns:minmax(0,1fr) auto}
+ #kay-paydays .kp-row .kp-detail{grid-column:1/-1}
+ #kay-paydays .kp-row>div:last-child{grid-column:1/-1;justify-self:stretch}
+ #kay-paydays .kp-check{width:100%;min-height:44px}
+ #kay-paydays .kp-fields{grid-template-columns:100%}
+ #kay-paydays .kp-label,#kay-paydays .kp-sub{font-size:.82rem}
+ #kay-paydays .kp-scroll table{font-size:.87rem}
+ #kay-paydays .kp-panel{padding:13px}
+ #kay-paydays .kp-entry{padding:17px}
+}
+@media(max-width:360px){#kay-paydays .kp-tiles{grid-template-columns:100%}}
+
+#kay-paydays th{letter-spacing:normal}
+#kay-paydays .kgrid table{overflow:visible;border-radius:0}
+#kay-paydays .kgrid thead button{display:block;text-align:right;border:none;background:transparent;color:var(--kp-accent);border-radius:0}
+#kay-paydays .kgrid thead button:hover{background:#16435c}
+#kay-paydays .kgrid .kgrid-gap{color:#ff9fa8}
+#kay-paydays .kgrid .kgrid-logged{color:#76edbd}
+#kay-paydays .kgrid .kgrid-pending{color:#ffce72}
+#kay-paydays .kgrid .kgrid-extra{color:#97dcfa}
+#kay-paydays .kp-scroll table{min-width:660px}
+#kay-paydays .kp-scroll tr th:first-child{position:sticky;left:0;background:#0c1e2b}
+#kay-paydays .kp-scroll{isolation:isolate}
+#kay-paydays .kp-scroll table{overflow:visible}
+#kay-paydays .kp-tile .kp-link{font-size:.86rem}
+@media(max-width:690px){
+ #kay-paydays nav{width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+ #kay-paydays nav button{grid-column:span 2;justify-content:center;padding:5px 2px;font-size:.9rem;min-height:35px}
+ #kay-paydays nav button:nth-child(n+4){grid-column:span 3}
+ #kay-paydays .kp-brand>div{max-width:calc(100% - 57px)}
+ #kay-paydays .kp-brand h1{font-size:1.18rem}
+ #kay-paydays .kp-layout{grid-template-columns:minmax(0,1fr)}
+ #kay-paydays .kp-entry :is(input,select){min-height:43px}
+}
+
+@media(max-width:690px){#kay-paydays header .kp-toolbar nav{display:grid;overflow:visible}#kay-paydays header nav button{font-size:.875rem;min-height:39px}}
