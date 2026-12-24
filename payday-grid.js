@@ -1,5 +1,5 @@
 // Receives the authenticated plan in memory. Confirmations never replace forecast values.
-export function calendar({periods, accounts, selected, record, summary, usd, day, esc}) {
+export function calendar({periods, accounts, selected, record, summary, adjusted, usd, day, esc}) {
   if (!periods.length) return '<p class="kgrid-empty">No paydays loaded.</p>';
   const num = Number.isFinite;
   const dash = '<span class="kgrid-dash">—</span>';
@@ -7,6 +7,7 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
   const pct = n => num(n) ? (100 * n).toFixed(1) + '%' : dash;
   const sel = periods.findIndex(p => p.date === selected?.date);
   const line = (p, a) => p.lines[a.id] || {};
+  const recalc=p=>adjusted?.byDate.get(p.date);
   const actual = new Map(periods.map(p=>[p.date,summary(p)]));
   const all = (a,k) => periods.some(p => num(line(p,a)[k]));
   const sub = (label, cls='') => '<small class="kgrid-sub '+cls+'">'+label+'</small>';
@@ -42,13 +43,14 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
     previous = group;
     const note = {reserve:'Reserve only',contribution:'Contribution',deficit:'Cash deficit'}[a.kind] || '';
     return title+row(a.name,p => {
-      const l = line(p,a);
-      const main = num(l.amount) && l.amount !== 0 ? '<b>'+money(l.amount)+'</b>' : dash;
+      const l = line(p,a),r=recalc(p)?.lines[a.id],amount=r?.amount??l.amount;
+      const main = num(amount) && amount !== 0 ? '<b>'+money(amount)+'</b>' : dash;
       return main +
-        (l.extra>0 ? sub('Incl. '+money(l.extra)+' extra','kgrid-extra') : '') +
+        (r&&Math.abs(r.difference)>.004?sub('Original '+money(r.original),'kgrid-extra'):'')+
+        ((r?.extra??l.extra)>0 ? sub('Incl. '+money(r?.extra??l.extra)+' extra','kgrid-extra') : '') +
         (l.due ? sub('Due '+esc(day(l.due))) : '') +
-        (l.gap>0 ? sub((a.kind==='contribution'?'Left ':a.kind==='reserve'?'Unfunded ':'Still due ')+money(l.gap),'kgrid-gap') : '') +
-        markers(l.mark) + log(p,a.id,a.kind);
+        ((r?.gap??l.gap)>0 ? sub((a.kind==='contribution'?'Left ':a.kind==='reserve'?'Unfunded ':'Est. still due ')+money(r?.gap??l.gap),'kgrid-gap') : '') +
+        (recalc(p)?.changed&&l.mark?sub('Original milestone · review'):markers(l.mark)) + log(p,a.id,a.kind);
     },note);
   }).join('');
   const balances = accounts.filter(a=>all(a,'bal')).map(a =>
@@ -69,7 +71,7 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
     row(a.name,p=>line(p,a).extra>0?money(line(p,a).extra):dash,'Extra included above')
   ).join('');
   return '<section class="kgrid" aria-label="Full payday calendar">'+kgridStyles+
-    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Forecasts remain separate; live actuals and remaining-to-log totals update from the latest payment records.</div>'+
+    '<div class="kgrid-intro"><strong>Open a date to review or record a payment.</strong> Scroll across for later weeks. Revised allocations and estimated unpaid needs update from your payment records. Forecasts remain separate from actuals; original payoff and goal dates require reforecast.</div>'+
     '<div class="kgrid-legend"><span>Forecast markers</span>'+tag('clear','Clear')+' arrears '+tag('time','On time')+' next cycle '+tag('one','1M')+tag('two','2M')+' months reserved</div>'+
     '<div class="kgrid-scroll" role="region" aria-label="Scrollable payment plan" tabindex="0"><table aria-label="Conditional plan by payday">'+
     '<thead><tr><th scope="col">Payday <span>Eastern time</span></th>'+headers+'</tr></thead><tbody>'+
@@ -77,9 +79,10 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
     amountRow('Net paycheck','pay','After payroll deductions')+
     amountRow('Other income','other','Only if received')+
     amountRow('Personal','personal','Protected deduction')+
-    amountRow('Bill cash','pool','Includes carryover',true)+
+    amountRow('Original bill cash','pool','Includes carryover',true)+
+    (adjusted?.changed?row('Revised bill cash',p=>money(recalc(p)?.pool??p.pool),'Conditional cash incl. revised carry','kgrid-total'):'')+
     bills+
-    amountRow('Bills & provisions','bills','Includes all extras',true)+
+    row('Revised bills & provisions',p=>money(recalc(p)?.bills??p.bills),'Includes extras','kgrid-total')+
     band('Live payment tracking')+
     row('Payments logged',p=>money(actual.get(p.date).paid),'Kay confirmed','kgrid-total')+
     row('Provisions logged',p=>money(actual.get(p.date).provisions),'Excludes separate savings')+
@@ -87,7 +90,7 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
     row('Remaining to log',p=>money(actual.get(p.date).remaining),'Pending is not confirmation','kgrid-total')+
     row('Pending confirmation',p=>money(actual.get(p.date).pendingPlan),'Not deducted')+
     row('Over / outside plan',p=>money(actual.get(p.date).over),'Not applied to another bill')+
-    row('Uncovered bills',p=>p.openDue>0?'<span class="kgrid-gap">'+money(p.openDue)+'</span>':money(p.openDue),'Through Tuesday')+
+    row('Estimated uncovered bills',p=>{const n=recalc(p)?.changed?recalc(p).unpaid:p.openDue;return n>0?'<span class="kgrid-gap">'+money(n)+'</span>':money(n)},'Conditional after scheduled credits')+
     amountRow('Opening catch-up','uncoveredOpening','Remaining from start')+
     band('Get ahead')+extra+
     row('New savings',p=>money(p.save)+log(p,'saving','saving'),'Separate deposit')+
@@ -97,10 +100,11 @@ export function calendar({periods, accounts, selected, record, summary, usd, day
     amountRow('Future bills','ahead')+
     amountRow('Savings balance','saved','Cumulative')+
     amountRow('Next goal','nextGoal')+
-    amountRow('Total held','held','Rolls forward once',true)+
+    amountRow('Original total held','held','Rolls forward once',true)+
+    (adjusted?.changed?row('Revised closing cash',p=>money(recalc(p)?.closing??p.held),'Original reserves retained as targets','kgrid-total')+row('Cash variance',p=>money(recalc(p)?.cashVariance??0),'Positive = conditional spare funds; negative = reserve shortfall'):'')+
     row('Unassigned',p=>num(p.free) && Math.abs(p.free)>=0.005 ? '<span class="kgrid-gap">'+money(p.free)+'</span>' : money(p.free))+
     row('Months ahead',p=>num(p.months)?p.months.toFixed(2):dash,'Cash coverage')+
-    (balances?band('Projected balances')+balances:'')+
+    (balances?band('Original projected balances')+balances:'')+
     band('Credit utilization')+usage+
     row('Three cards',p=>pct(p.usage),'Historical limits','kgrid-total')+
     (reserves?band('Future bills by account')+reserves:'')+

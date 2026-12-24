@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {recalibrate} from './adaptive-plan.js';
+const accounts=[{id:'a2',kind:'bill'},{id:'a7',kind:'bill'},{id:'c3',kind:'bill'}];
+const line=(amount,gap,extra=0)=>({amount,gap,extra,bal:null});
+const period=(date,lines,held=0,open=0)=>({date,lines,held,open,pool:Object.values(lines).reduce((n,x)=>n+x.amount,held),bills:Object.values(lines).reduce((n,x)=>n+x.amount,0)});
+const original=[
+period('2030-01-01',{a7:line(100,0),a2:line(0,120),c3:line(0,0)}),
+period('2030-01-08',{a7:line(0,75),a2:line(25,195),c3:line(20,0,20)}),
+period('2030-01-15',{a7:line(100,0),a2:line(50,145),c3:line(5,0,5)})
+];
+const before=JSON.stringify(original);let m=new Map();const record=(d,id)=>m.get(d+'/'+id);
+const run=(periods=original)=>recalibrate(periods,accounts,record);
+const at=(p,i)=>p.byDate.get(original[i].date);
+assert.equal(run().changed,false);
+assert.equal(at(run(),0).bills,100);
+assert.equal(at(run(),1).bills,45);
+m.set('2030-01-01/a7',{status:'confirmed',amount:48});
+let a=run();
+assert.equal(at(a,0).remaining,0);assert.equal(at(a,0).unassigned,52);
+assert.equal(at(a,1).pool,97);assert.equal(at(a,1).lines.a7.amount,52);
+assert.equal(at(a,1).lines.a7.gap,75);
+assert.equal(at(a,1).cashVariance,0);
+const revised=structuredClone(original);
+revised[0].adjustments=[{status:'conditional',from:'a7',to:'a2',amount:52,mode:'remaining-after-confirmed'}];
+a=run(revised);
+assert.equal(at(a,0).lines.a7.amount,48);assert.equal(at(a,0).lines.a2.amount,52);
+assert.equal(at(a,0).remaining,52);assert.equal(at(a,0).bills,100);
+assert.equal(at(a,0).lines.a2.gap,68);
+assert.equal(at(a,1).lines.a7.amount,20);assert.equal(at(a,1).lines.c3.amount,0);assert.equal(at(a,1).extraDeferred,20);
+m.set('2030-01-01/a7',{status:'confirmed',amount:49.01});
+assert.equal(at(run(revised),0).lines.a2.amount,50.99);
+m.set('2030-01-01/a2',{status:'confirmed',amount:50});
+assert.equal(at(run(revised),0).unassigned,.99);
+assert.equal(at(run(revised),0).confirmed,99.01);
+m.set('2030-01-01/a2',{status:'confirmed',amount:51});
+assert.equal(at(run(revised),0).fundingGap,.01);
+m.clear();assert.equal(at(run(revised),0).lines.a2.amount,0);
+m.set('2030-01-01/a7',{status:'pending',amount:48});
+assert.equal(at(run(revised),0).confirmed,0);assert.equal(at(run(revised),0).lines.a2.amount,0);
+assert.equal(JSON.stringify(original),before);
+console.log('PASS: cent-exact change, conditional remaining allocation, correction, undo, pending, future reflow, protected extras priority, cash-gap warning; original plan immutable');
