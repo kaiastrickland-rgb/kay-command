@@ -886,6 +886,17 @@ body.resumeTileOpen{overflow:hidden}
  .card.cardExpanded.action .actionChecklistToolbar{position:relative;top:auto;box-shadow:none}
 }
 
+
+/* Keep compact Action Center within its card after adding checklist controls. */
+.card.action{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card.action>.cardHeader{flex:0 0 auto}
+.card.action>.actionChecklistToolbar{flex:0 0 auto}
+.card.action>.actionChecklistMessage{flex:0 0 auto}
+.card.action>.actionBody{flex:1 1 auto;height:auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+.card.action>#fieldyActionPipeline{flex:0 0 auto}
+.card.cardExpanded.action{overflow-x:hidden!important;overflow-y:auto!important}
+.card.cardExpanded.action>.actionBody{height:auto!important;min-height:0!important;flex:0 0 auto!important;overflow:visible!important}
+.card.cardCollapsed.action{height:auto!important;min-height:0!important}
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
