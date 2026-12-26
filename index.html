@@ -849,6 +849,43 @@ body.resumeTileOpen{overflow:hidden}
 .myMeetingsPanel.cardExpanded .meetingCategoryCount{font-size:32px}
 @media(max-width:650px){.myMeetingsPanel .meetingPreview{padding:0 12px 14px}.myMeetingsPanel .meetingCategoryGrid,.myMeetingsPanel.cardExpanded .meetingCategoryGrid{grid-template-columns:1fr}.myMeetingsPanel .meetingCategoryTile{min-height:100px}.myMeetingsPanel.cardExpanded .meetingCategoryTile{min-height:115px}}
 
+
+/* Action Center: calm checklist, direct completion, legible strike-through. */
+.actionChecklistToolbar{padding:7px 20px 10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#0c1b25;border-top:1px solid #223b4a}
+.actionChecklistSummary{flex:1 1 210px;max-width:580px}
+.actionChecklistCounts{font-size:12px;color:#cce4ed;font-weight:800;line-height:1.5}
+.actionChecklistTrack{height:5px;background:#253c48;border-radius:99px;margin-top:7px;overflow:hidden}
+.actionChecklistFill{height:100%;width:0;background:#28bb8b;border-radius:inherit;transition:width .22s ease}
+.actionCompletedToggle{background:#0e2734;border:1px solid #3b6072;color:#cde7f4;border-radius:9px;padding:9px 11px;font-size:11px;font-weight:800;cursor:pointer}
+.actionCompletedToggle:hover,.actionCompletedToggle:focus-visible{border-color:#4bbddb;outline-offset:2px}
+.actionChecklistMessage{font-size:11px;color:#7bddb9;padding:0 20px;line-height:1.5}
+.actionChecklistMessage:empty{display:none}
+.actionChecklistRow{display:grid!important;grid-template-columns:27px minmax(0,1fr) auto;gap:12px;align-items:center;cursor:default;margin:8px 0;background:#0a1720}
+.actionChecklistRow .actionCheck{appearance:none;-webkit-appearance:none;width:25px;height:25px;border:2px solid #57798b;border-radius:7px;background:#09131a;cursor:pointer;position:relative;margin:0;touch-action:manipulation}
+.actionChecklistRow .actionCheck:checked{border-color:#2ec69a;background:#177b5a}
+.actionChecklistRow .actionCheck:checked::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:white;font-weight:900;font-size:18px}
+.actionChecklistRow .actionCheck:focus-visible{outline:2px solid #88def2;outline-offset:3px}
+.actionChecklistRow .actionTaskCopy{display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer;user-select:none;touch-action:manipulation}
+.actionChecklistRow .actionName{display:block;font-size:14px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+.actionChecklistRow .actionMeta{display:block;font-size:11px;line-height:1.4;color:#a9becc}
+.actionChecklistRow.actionRowDone{border-color:#2a725e;background:#0c1d1d}
+.actionChecklistRow.actionRowDone .actionName{text-decoration:line-through;text-decoration-color:#58dbaa;text-decoration-thickness:2px;color:#9bb8af}
+.actionChecklistRow.actionRowDone .actionMeta{opacity:.73}
+.actionChecklistRow.actionSaving{opacity:.78}
+.actionChecklistRow .actionEditBtn{background:#122c3b;color:#dbedf6;border:1px solid #42697e;border-radius:9px;min-width:62px;min-height:39px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer}
+.actionChecklistRow .actionEditBtn:hover,.actionChecklistRow .actionEditBtn:focus-visible{border-color:#67c9e0;outline-offset:2px}
+.actionEmpty{padding:18px 4px}
+.card.cardExpanded.action .actionChecklistToolbar{position:sticky;top:81px;z-index:4;box-shadow:0 6px 14px #061018}
+.card.cardExpanded.action .actionBody{padding-bottom:30px!important;overflow:visible!important;max-height:none!important}
+@media(max-width:600px){
+ .actionChecklistToolbar{padding:8px 12px;gap:8px}
+ .actionChecklistMessage{padding:0 12px}
+ .actionChecklistRow{grid-template-columns:25px minmax(0,1fr) 57px;gap:8px;padding:11px 9px}
+ .actionChecklistRow .actionName{font-size:13px}
+ .actionChecklistRow .actionEditBtn{min-width:52px;padding:7px;font-size:11px}
+ .card.cardExpanded.action .actionChecklistToolbar{position:relative;top:auto;box-shadow:none}
+}
+
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
@@ -949,13 +986,21 @@ body.resumeTileOpen{overflow:hidden}
 
     <section class="card action">
       <div class="cardHeader">
-        <div><div class="cardTitle">🎯 Action Center</div><div class="cardSub">Scroll all open actions</div></div>
+        <div><div class="cardTitle">🎯 Action Center</div><div class="cardSub">Tap to check off · Edit to change or reschedule</div></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button id="newTaskBtn" class="btn primary">＋ New task</button>
           <span id="openCount" class="badge summaryCountBadge" role="button" tabindex="0" aria-label="Open all Action Center tasks">— OPEN</span>
         </div>
       </div>
-      <div id="actionList" class="actionBody scroll"><div class="cardSub">Loading actions…</div></div>
+      <div class="actionChecklistToolbar">
+        <div class="actionChecklistSummary">
+          <div id="actionChecklistCounts" class="actionChecklistCounts" role="status" aria-live="polite">Loading your checklist…</div>
+          <div class="actionChecklistTrack" aria-hidden="true"><div id="actionChecklistFill" class="actionChecklistFill"></div></div>
+        </div>
+        <button id="actionShowCompleted" type="button" class="actionCompletedToggle" aria-pressed="false">Show completed</button>
+      </div>
+      <div id="actionChecklistMessage" class="actionChecklistMessage" role="status" aria-live="polite"></div>
+      <div id="actionList" class="actionBody scroll" role="list" aria-label="Action Center checklist"><div class="cardSub">Loading actions…</div></div>
       <div id="fieldyActionPipeline" class="cardSub" style="padding:8px 18px 12px;font-size:11px;color:#acc9d6" role="status">Checking meeting action processing…</div>
     </section>
 
@@ -1770,16 +1815,16 @@ function isExpiredDailyApplicationTarget(task,projectName,now=new Date()){
  const parts=Object.fromEntries(actionCenterDateFormat.formatToParts(now).map(({type,value})=>[type,value]));
  return match[2]<parts.year+'-'+parts.month+'-'+parts.day;
 }
-function isActionCenterTask(t){
- if(!isActiveTask(t))return false;
+function isActionCenterEligible(t){
+ if(!t||isClosedProject(projectFor(t)))return false;
  if(isExpiredDailyApplicationTarget(t,projectFor(t)?.name||projectFor(t)?.title))return false;
  const details=String(t.details||'');
  const fromMeeting=/^\s*(?:verified fieldy meeting action\b|meeting action\s*:)/i.test(details) ||
    /\b(?:meeting_id|action_id)\s*[:=]\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(details);
- // Personal Action Center must not show a third party's imported meeting commitment.
- // Project views and the meeting's own action register continue to show it.
+ // Preserve personal Action Center privacy; no third party meeting commitments.
  return !fromMeeting||/^(?:kay|kaia|(?:kay|kaia) strickland)$/i.test(String(t.owner||'').trim());
 }
+function isActionCenterTask(t){return !t.is_done&&isActionCenterEligible(t);}
 function setGreeting(){const h=new Date().getHours();$('greeting').textContent=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, Kay.`;}
 let authBooting=true;
 const TRUSTED_DEVICE_CODE_KEY='kay-command-device-code-v1';
@@ -2645,16 +2690,103 @@ function renderBriefs(){
    :'<div class="cardSub">Nothing urgent right now.</div>';
 }
 
+/* Single-source Action Center: check to complete, strike through immediately, edit separately. */
+let actionShowAllCompleted=false;
+const actionCheckedThisSession=new Set(),actionCompletionInFlight=new Set();
+function actionRecentCompleted(t){
+ if(!t.is_done)return false;
+ const changed=Date.parse(t.updated_at||'');
+ return actionCheckedThisSession.has(t.id)||(Number.isFinite(changed)&&Date.now()-changed<=7*86400000&&Date.now()-changed>=-300000);
+}
+function actionChecklistStats(){
+ const eligible=state.tasks.filter(isActionCenterEligible);
+ const open=eligible.filter(t=>!t.is_done);
+ const done=eligible.filter(t=>t.is_done);
+ const recentDone=done.filter(actionRecentCompleted);
+ const denominator=open.length+recentDone.length;
+ $('openCount').textContent=open.length+' OPEN';
+ $('actionChecklistCounts').textContent=open.length+' remaining · '+recentDone.length+' checked recently';
+ $('actionChecklistFill').style.width=(denominator?Math.round(100*recentDone.length/denominator):0)+'%';
+ const toggle=$('actionShowCompleted');
+ toggle.textContent=(actionShowAllCompleted?'Hide older completed':'Show all completed')+' ('+done.length+')';
+ toggle.setAttribute('aria-pressed',String(actionShowAllCompleted));
+ return {eligible,open,done,recentDone};
+}
+function actionCheckMarkup(t){
+ const p=projectFor(t);
+ const checked=t.is_done;
+ return '<div class="actionRow actionChecklistRow'+(checked?' actionRowDone':'')+'" data-id="'+esc(t.id)+'" role="listitem">'+
+  '<input type="checkbox" class="actionCheck" data-action-check="'+esc(t.id)+'" id="action-check-'+esc(t.id)+'" '+(checked?'checked ':'')+
+   'aria-label="'+esc((checked?'Reopen ':'Complete ')+t.name)+'">'+
+  '<label class="actionTaskCopy" for="action-check-'+esc(t.id)+'">'+
+   '<span class="actionName">'+esc(t.name)+'</span>'+
+   '<span class="actionMeta">'+esc(p?.name||p?.title||'Kay')+(t.due_date?' · due '+fmtDate(t.due_date):'')+'</span>'+
+  '</label>'+
+  '<button type="button" class="actionEditBtn" data-action-edit="'+esc(t.id)+'" aria-label="Edit or reschedule '+esc(t.name)+'">Edit</button>'+
+ '</div>';
+}
 function renderActions(){
- const rows=state.tasks.filter(isActionCenterTask);$('openCount').textContent=`${rows.length} OPEN`;
- $('actionList').innerHTML=rows.length?rows.map(t=>{const p=projectFor(t);return `<div class="actionRow" data-id="${t.id}"><div class="pin">📌</div><div><div class="actionName">${esc(t.name)}</div><div class="actionMeta">${esc(p?.name||p?.title||'Kay')}${t.due_date?` · due ${fmtDate(t.due_date)}`:''}</div></div></div>`}).join(''):'<div class="cardSub">No open actions.</div>';
- document.querySelectorAll('.actionRow').forEach(x=>x.onclick=()=>openTask(x.dataset.id));
- const queued=(state.fieldyQueue||[]).filter(x=>x.status==='received').length, review=(state.fieldyQueue||[]).filter(x=>x.status==='needs_review').length;
+ const summary=actionChecklistStats();
+ const ids=new Set([...summary.open,...(actionShowAllCompleted?summary.done:summary.recentDone)].map(t=>t.id));
+ const items=summary.eligible.filter(t=>ids.has(t.id));
+ $('actionList').innerHTML=items.length?items.map(actionCheckMarkup).join(''):
+  '<div class="cardSub actionEmpty">'+(summary.done.length&&!actionShowAllCompleted?'All open tasks checked. ✓ Show completed to see your wins.':'No tasks to show.')+'</div>';
+ const queued=(state.fieldyQueue||[]).filter(x=>x.status==='received').length,review=(state.fieldyQueue||[]).filter(x=>x.status==='needs_review').length;
  const caption=$('fieldyActionPipeline');
  if(caption)caption.textContent=queued||review
   ?'Fieldy meeting pipeline: '+queued+' new recording'+(queued===1?'':'s')+' awaiting classification · '+review+' awaiting review. These are NOT yet confirmed tasks.'
   :'Fieldy: no unprocessed recordings in the current database view.';
 }
+function actionCheckVisual(row,input,t){
+ row.classList.toggle('actionRowDone',!!t.is_done);
+ input.checked=!!t.is_done;
+ input.setAttribute('aria-label',(t.is_done?'Reopen ':'Complete ')+t.name);
+}
+$('actionList').addEventListener('click',event=>{
+ const btn=event.target.closest('[data-action-edit]');
+ if(btn){event.stopPropagation();openTask(btn.dataset.actionEdit);}
+});
+$('actionList').addEventListener('change',async event=>{
+ const input=event.target.closest('[data-action-check]');
+ if(!input)return;
+ event.stopPropagation();
+ const id=input.dataset.actionCheck;
+ const task=state.tasks.find(x=>String(x.id)===String(id));
+ if(!task||actionCompletionInFlight.has(id))return;
+ const previous=!!task.is_done,next=input.checked,row=input.closest('.actionRow');
+ if(previous===next)return;
+ actionCompletionInFlight.add(id);
+ task.is_done=next;
+ if(next)actionCheckedThisSession.add(id);else actionCheckedThisSession.delete(id);
+ actionCheckVisual(row,input,task);
+ row.classList.add('actionSaving');input.disabled=true;
+ $('actionChecklistMessage').textContent=next?'✓ '+task.name+' — saving…':'Reopening '+task.name+'…';
+ actionChecklistStats();
+ try{
+  const {data,error}=await supabase.from('kay_tasks').update({is_done:next,updated_at:new Date().toISOString()})
+   .eq('id',id).eq('user_id',state.user.id).eq('is_done',previous)
+   .select('id,is_done,updated_at').maybeSingle();
+  if(error)throw error;
+  if(!data)throw Error('Task changed on another device. Refresh to reconcile.');
+  Object.assign(task,data);
+  $('actionChecklistMessage').textContent=next?'✓ Done — '+task.name:'↶ Reopened — '+task.name;
+  void logTaskAction(task,next?'complete':'reopen',(next?'Completed':'Reopened')+' "'+task.name+'" from the Action Center checklist.');
+ }catch(error){
+  task.is_done=previous;
+  if(previous)actionCheckedThisSession.add(id);else actionCheckedThisSession.delete(id);
+  actionCheckVisual(row,input,task);
+  $('actionChecklistMessage').textContent='⚠ Not saved: '+(error.message||error);
+  actionChecklistStats();
+ }finally{
+  row.classList.remove('actionSaving');input.disabled=false;actionCompletionInFlight.delete(id);
+ }
+});
+$('actionShowCompleted').addEventListener('click',event=>{
+ event.stopPropagation();
+ const list=$('actionList'),priorScroll=list.scrollTop;
+ actionShowAllCompleted=!actionShowAllCompleted;
+ renderActions();list.scrollTop=priorScroll;
+});
 function careerStatusGroup(j){
  const status=String(j?.status||'Open').trim().toLowerCase();
  if(/closed|expired|rejected|withdrawn|filled|canceled|cancelled|paused|no current opening/.test(status))return 'closed';
@@ -3290,8 +3422,15 @@ function openAllProjects(){
 function bindSummaryCountBadges(){
  const oc=$('openCount'), pc=$('projectBadge');
  if(oc){
-   oc.onclick=openAllActionTasks;
-   oc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openAllActionTasks()}};
+   const openChecklist=e=>{
+    e?.stopPropagation();
+    const card=oc.closest('.card');
+    if(card.classList.contains('cardCollapsed'))card.querySelector('.cardCollapseCaret')?.click();
+    if(expandedDashboardCard!==card)expandDashboardCard(card);
+    else $('actionList').scrollIntoView({behavior:'smooth',block:'nearest'});
+   };
+   oc.onclick=openChecklist;
+   oc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openChecklist(e)}};
  }
  if(pc){
    pc.onclick=openAllProjects;
