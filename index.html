@@ -3257,10 +3257,12 @@ function renderInbox(){
  $('gmailBadge').textContent=emailActiveView==='priority'
   ?(gmailFresh.current?'LIVE':gmailFresh.status==='reconciling'?'PARTIAL':'STALE')
   :(state.inboxLoadError?'CHECK':'PREVIEW');
- const unread=info.unread_count??info.inbox_unread??previewMeta.inbox_unread??null;
+ const isInbox=emailActiveView==='inbox';
+ const unread=isInbox?(previewMeta.inbox_unread??info.unread_count??null):(info.unread_count??info.inbox_unread??previewMeta.inbox_unread??null);
  $('unreadCount').textContent=unread===null?'—':Number(unread).toLocaleString();
  $('priorityCount').textContent=priorityRows.length.toLocaleString();
- const isInbox=emailActiveView==='inbox';
+ $('emailPriorityTab').textContent='Priority ('+priorityRows.length.toLocaleString()+')';
+ $('emailInboxTab').textContent='Inbox'+(previewMeta.inbox_total?' ('+Number(previewMeta.inbox_total).toLocaleString()+')':'');
  $('emailPriorityTab').setAttribute('aria-selected',String(!isInbox));
  $('emailInboxTab').setAttribute('aria-selected',String(isInbox));
  const list=$('emailActionList'),link=$('emailFullInboxLink'),note=$('emailViewNote');
