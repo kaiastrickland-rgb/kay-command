@@ -950,6 +950,15 @@ body.resumeTileOpen{overflow:hidden}
 .card.cardCollapsed.career>.cardHeader>.badge{display:none}
 .card.cardCollapsed #smokeSipToggle{display:none}
 @media(max-width:620px){.card.cardCollapsed>.cardHeader{padding:9px 11px!important;gap:5px 8px}.collapsedMetricBtn{font-size:9px;min-height:27px;padding:5px 7px}.card.cardCollapsed .cardTitle{font-size:13px!important}}
+
+/* Shared list-only project colors. The dashboard cards, badges and statuses stay unchanged. */
+.projectIdentityLabel{font-weight:800}
+.projectIdentityLabel[data-project-color="life-wealth"]{color:#c3a6ff}
+.projectIdentityLabel[data-project-color="vice"]{color:#f3cd71}
+.projectIdentityLabel[data-project-color="kroger-orion"]{color:#7cc5ff}
+.projectIdentityLabel[data-project-color="email-todo"]{color:#83e6ad}
+.actionRowDone .projectIdentityLabel{opacity:.85}
+
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
@@ -1868,6 +1877,33 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 function dueWeek(t){if(!t.due_date)return false;const d=new Date(t.due_date+'T12:00:00'),e=today();e.setDate(e.getDate()+7);return d>=today()&&d<=e}
 function atRisk(t){if(t.is_done)return false;const txt=`${t.name} ${t.details||''}`;if(/risk|blocked|overdue|dependency|late/i.test(txt))return true;if(t.due_date)return new Date(t.due_date+'T12:00:00')<today();return false}
 function projectFor(t){return state.projects.find(p=>p.id===t.project_id)}
+
+/* KAY COMMAND project identity palette: ONE mapping, list labels only.
+   Neutral project names are intentionally unchanged. */
+const PROJECT_IDENTITY_COLORS=Object.freeze({
+ 'life-wealth':'#c3a6ff',
+ vice:'#f3cd71',
+ 'kroger-orion':'#7cc5ff',
+ 'email-todo':'#83e6ad'
+});
+function projectIdentityTheme(project){
+ const name=String(project?.name||project?.title||'').trim().toLowerCase();
+ if(!name)return '';
+ // Kroger/Orion records share the blue workstream identity.
+ if(/(?:\borion\b|\bkroger\b)/i.test(name))return 'kroger-orion';
+ if(/\bvice\b/i.test(name))return 'vice';
+ // Life, wealth and finance names; don't recolor every unrelated personal project.
+ if(/(?:\bwealth\b|\bdub\s*r\b|\bfinanc(?:e|es|ial)\b|\blifin\b|\bkay\s*2\.0\b|\blife\s*&\s*wealth\b)/i.test(name))return 'life-wealth';
+ // Email / Action Center and its named task-list project.
+ if(/(?:\bemail\b|\binbox\b|\bto[- ]?do\b|\baction center\b)/i.test(name))return 'email-todo';
+ return '';
+}
+function projectNameLabel(project,fallback='Kay'){
+ const label=String(project?.name||project?.title||fallback);
+ const theme=projectIdentityTheme(project);
+ return '<span class="projectIdentityLabel"'+(theme?' data-project-color="'+theme+'"':'')+'>'+esc(label)+'</span>';
+}
+
 function isClosedProject(p){return /^(closed|complete|completed|archived)$/i.test(String(p?.status||''))}
 function isActiveTask(t){return !t.is_done && !isClosedProject(projectFor(t))}
 const actionCenterDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -2786,7 +2822,7 @@ function actionCheckMarkup(t){
    'aria-label="'+esc((checked?'Reopen ':'Complete ')+t.name)+'">'+
   '<label class="actionTaskCopy" for="action-check-'+esc(t.id)+'">'+
    '<span class="actionName">'+esc(t.name)+'</span>'+
-   '<span class="actionMeta">'+esc(p?.name||p?.title||'Kay')+(t.due_date?' · due '+fmtDate(t.due_date):'')+'</span>'+
+   '<span class="actionMeta">'+projectNameLabel(p)+(t.due_date?' · due '+fmtDate(t.due_date):'')+'</span>'+
   '</label>'+
   '<button type="button" class="actionEditBtn" data-action-edit="'+esc(t.id)+'" aria-label="Edit or reschedule '+esc(t.name)+'">Edit</button>'+
  '</div>';
@@ -3503,7 +3539,7 @@ function openAllActionTasks(){
    return `<div class="fullListRow" data-full-task="${t.id}">
      <div>
        <div class="fullListTitle">${esc(t.name||'Untitled task')}</div>
-       <div class="fullListMeta">${esc(p?.name||p?.title||'Kay')}${t.due_date?` · due ${fmtDate(t.due_date)}`:''}${t.owner?` · ${esc(t.owner)}`:''}</div>
+       <div class="fullListMeta">${projectNameLabel(p)}${t.due_date?` · due ${fmtDate(t.due_date)}`:''}${t.owner?` · ${esc(t.owner)}`:''}</div>
      </div>
      <div class="badge">OPEN</div>
    </div>`;
@@ -3525,7 +3561,7 @@ function openAllProjects(){
    const open=live.filter(t=>!t.is_done).length;
    return `<div class="fullListRow" data-full-project="${p.id}">
      <div>
-       <div class="fullListTitle">${esc(p.name||p.title||'Untitled project')}</div>
+       <div class="fullListTitle">${projectNameLabel(p,'Untitled project')}</div>
        <div class="fullListMeta">${esc(p.workspace||p.type||'Personal')}${p.target_date?` · ${fmtDate(p.target_date)}`:''} · ${open} open task${open===1?'':'s'}</div>
      </div>
      <div class="badge">OPEN</div>
@@ -3559,7 +3595,7 @@ function renderProjects(){
    const health=p.health||p.project_health||p.status||'Active',date=p.target_date||p.due_date||p.go_live||null;
    const cls=/risk|watch|amber/i.test(health)?'warn':/bad|red|blocked/i.test(health)?'bad':'good';
    return `<tr class="projectRowClickable" data-project="${p.id}">
-    <td><div class="projectName">${esc(p.name||p.title||'Untitled')}</div></td>
+    <td><div class="projectName">${projectNameLabel(p,'Untitled')}</div></td>
     <td>${esc(p.workspace||p.type||'Personal')}</td>
     <td><span class="health ${cls}">${esc(health)}</span></td>
     <td>${date?fmtDate(date):'—'}</td>
