@@ -144,10 +144,6 @@ body:has(.calendarEventDialog[open]){overflow:hidden}
 .inboxKpi span{font-size:10px;color:var(--muted);line-height:1.25;display:block}
 
 .emailActionCard{grid-column:span 8;height:288px}.emailActionCard .trioBody{height:214px;overflow:hidden;display:flex;flex-direction:column}
-.emailSummaryRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.emailMiniStats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.emailMiniStat{font-size:10px;color:var(--muted);border:1px solid #263f4d;background:#0a151d;border-radius:999px;padding:5px 8px;white-space:nowrap}
-.emailMiniStat b{color:#f5fbff;font-size:11px}
 .emailRefresh{font-size:10px;color:var(--muted);white-space:nowrap}
 .emailList{overflow:auto;flex:1;padding-right:3px}
 .emailRow{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:start;border:1px solid #263f4d;border-radius:12px;padding:9px 10px;margin:7px 0;background:#0a151d}
@@ -899,7 +895,8 @@ body.resumeTileOpen{overflow:hidden}
 .card.cardCollapsed.action{height:auto!important;min-height:0!important}
 
 /* Priority first, Inbox second; restrained categories rather than uniform gray labels. */
-.emailActionCard .emailViewTabs{display:flex;align-items:center;gap:7px;padding:1px 0 10px;flex:0 0 auto;border-bottom:1px solid #284451;margin-bottom:8px}
+.emailActionCard .emailViewTabs{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:1px 0 10px;flex:0 0 auto;border-bottom:1px solid #284451;margin-bottom:8px}
+.emailActionCard .emailViewTabs .emailRefresh{margin-left:auto;flex:0 1 auto;text-align:right;font-size:10px;color:#9fb3bf}
 .emailActionCard .emailViewTab{appearance:none;border:1px solid #34596b;border-radius:10px;background:#0d2431;color:#b7cbd6;min-width:114px;min-height:36px;padding:7px 14px;font-size:12px;font-weight:850;cursor:pointer}
 .emailActionCard .emailViewTab[aria-selected=true]{border-color:#51c8df;background:#144154;color:#f1feff;box-shadow:inset 0 -2px #51c8df}
 .emailActionCard .emailViewTab:hover,.emailActionCard .emailViewTab:focus-visible{border-color:#67d4e7;outline-offset:2px}
@@ -1088,13 +1085,7 @@ body.resumeTileOpen{overflow:hidden}
         <div class="emailViewTabs" role="tablist" aria-label="Email display">
           <button type="button" id="emailPriorityTab" class="emailViewTab" role="tab" aria-selected="true" aria-controls="emailActionList" data-email-view="priority">Priority</button>
           <button type="button" id="emailInboxTab" class="emailViewTab" role="tab" aria-selected="false" aria-controls="emailActionList" data-email-view="inbox">Inbox</button>
-        </div>
-        <div class="emailSummaryRow">
-          <div class="emailMiniStats">
-            <span class="emailMiniStat"><b id="unreadCount">—</b> unread</span>
-            <span class="emailMiniStat"><b id="priorityCount">—</b> priority</span>
-          </div>
-          <div id="gmailSync" class="emailRefresh">Last pull —</div>
+          <span id="gmailSync" class="emailRefresh">Last pull —</span>
         </div>
         <div class="emailViewNote" id="emailViewNote" role="status" aria-live="polite"></div>
         <div id="emailActionList" class="emailList" role="tabpanel" aria-label="Priority emails">
@@ -3258,9 +3249,6 @@ function renderInbox(){
   ?(gmailFresh.current?'LIVE':gmailFresh.status==='reconciling'?'PARTIAL':'STALE')
   :(state.inboxLoadError?'CHECK':'PREVIEW');
  const isInbox=emailActiveView==='inbox';
- const unread=isInbox?(previewMeta.inbox_unread??info.unread_count??null):(info.unread_count??info.inbox_unread??previewMeta.inbox_unread??null);
- $('unreadCount').textContent=unread===null?'—':Number(unread).toLocaleString();
- $('priorityCount').textContent=priorityRows.length.toLocaleString();
  $('emailPriorityTab').textContent='Priority ('+priorityRows.length.toLocaleString()+')';
  $('emailInboxTab').textContent='Inbox'+(previewMeta.inbox_total?' ('+Number(previewMeta.inbox_total).toLocaleString()+')':'');
  $('emailPriorityTab').setAttribute('aria-selected',String(!isInbox));
