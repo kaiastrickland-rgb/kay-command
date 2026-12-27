@@ -929,6 +929,27 @@ body.resumeTileOpen{overflow:hidden}
 .card.cardExpanded.emailActionCard .emailViewNote{margin-top:4px}
 @media(max-width:620px){.emailActionCard .emailViewTab{min-width:0;flex:1 1 50%;font-size:12px}.card.cardExpanded.emailActionCard .emailViewTabs{position:relative;top:auto}}
 
+
+/* Compact paired-row collapsed state: title, meaningful counts, useful controls. */
+.card.cardCollapsed{height:auto!important;min-height:0!important;max-height:none!important}
+.card.cardCollapsed>:not(.cardHeader){display:none!important}
+.card.cardCollapsed>.cardHeader{display:flex!important;align-items:center!important;flex-wrap:wrap;gap:6px 9px;padding:10px 13px!important;min-height:53px}
+.card.cardCollapsed>.cardHeader>div:first-child{flex:1 1 135px;min-width:0}
+.card.cardCollapsed .cardTitle{font-size:14px!important;line-height:1.2}
+.card.cardCollapsed .cardSub{font-size:10px!important;line-height:1.2;max-height:27px;overflow:hidden;margin-top:2px}
+.card.cardCollapsed.hero .heroGreeting{display:none}
+.card.cardCollapsed.hero .sectionLabel,.card.cardCollapsed.countdownStrip .sectionLabel{font-size:12px!important;margin:0}
+.card.cardCollapsed .badge{font-size:10px;padding:5px 8px}
+.collapsedMetricGroup{display:none;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.card.cardCollapsed .collapsedMetricGroup{display:flex}
+.collapsedMetricBtn{display:inline-flex;align-items:center;justify-content:center;min-height:27px;padding:5px 8px;background:#102935;border:1px solid #315e73;color:#ccecf6;border-radius:8px;font-size:10px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer}
+.collapsedMetricBtn:hover,.collapsedMetricBtn:focus-visible{border-color:#63d6ee;outline:2px solid #5bb8d2;outline-offset:1px}
+.card.cardCollapsed .cardCollapseCaret{margin-left:0;min-width:30px;font-size:19px!important;padding:6px!important}
+.card.cardCollapsed .badge[role="button"]{cursor:pointer}
+.card.cardCollapsed .badge[role="button"]:focus-visible{outline:2px solid #63d6ee;outline-offset:2px}
+.card.cardCollapsed.career>.cardHeader>.badge{display:none}
+.card.cardCollapsed #smokeSipToggle{display:none}
+@media(max-width:620px){.card.cardCollapsed>.cardHeader{padding:9px 11px!important;gap:5px 8px}.collapsedMetricBtn{font-size:9px;min-height:27px;padding:5px 7px}.card.cardCollapsed .cardTitle{font-size:13px!important}}
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
@@ -2605,6 +2626,7 @@ function renderAll(){
  const sections=[['Body-for-LIFE',renderBfl],['Greeting',setGreeting],['Countdowns',renderCountdownStrip],['Executive brief',renderBriefs],['Action Center',renderActions],['Career',renderCareer],['Résumés',renderResumeVault],['My Meetings',renderMeetingCategories],['Money',renderMoney],['Email',renderInbox],['Calendar',renderCalendar],['Projects',renderProjects],['Systems',renderSystems],['Card actions',bindSummaryCountBadges],['Smoke & Sip',renderDailyPleasures]];
  const failed=[];
  for(const [name,render] of sections){try{render();}catch(e){console.error('Dashboard panel failed: '+name,e);failed.push(name);}}
+ refreshCollapsedSummaries();
  const status=$('syncHealthLine');
  if(status)status.dataset.renderErrors=failed.join(', ');
  if(failed.length){$('liveBar').textContent='⚠ Some panels failed to render: '+failed.join(', ');}
@@ -3517,21 +3539,13 @@ function openAllProjects(){
 }
 
 function bindSummaryCountBadges(){
- const oc=$('openCount'), pc=$('projectBadge');
- if(oc){
-   const openChecklist=e=>{
-    e?.stopPropagation();
-    const card=oc.closest('.card');
-    if(card.classList.contains('cardCollapsed'))card.querySelector('.cardCollapseCaret')?.click();
-    if(expandedDashboardCard!==card)expandDashboardCard(card);
-    else $('actionList').scrollIntoView({behavior:'smooth',block:'nearest'});
-   };
-   oc.onclick=openChecklist;
-   oc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openChecklist(e)}};
- }
- if(pc){
-   pc.onclick=openAllProjects;
-   pc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openAllProjects()}};
+ for(const id of ['openCount','projectBadge','resumeVaultCount','myMeetingsBadge','systemsBadge']){
+  const el=$(id);if(!el)continue;
+  const card=el.closest('main .card');if(!card)continue;
+  el.setAttribute('role','button');el.setAttribute('tabindex','0');
+  el.setAttribute('aria-label','Open '+dashboardCardTitle(card)+' in large view');el.title='Open large view';
+  const open=e=>{e?.preventDefault();e?.stopPropagation();if(expandedDashboardCard!==card)expandDashboardCard(card);};
+  el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){open(e)}};
  }
 }
 
@@ -4225,50 +4239,95 @@ supabase.auth.onAuthStateChange((event,session)=>{
  }
 });
 
-/* Click a card or its expand control to use the large pop-up without cloning its live controls. */
-let expandedDashboardCard=null, expandedDashboardScroll=0;
+/* Row-synchronized collapse and compact, clickable header totals. */
+let expandedDashboardCard=null,expandedDashboardScroll=0;
+function dashboardCardTitle(card){
+ return (card?.querySelector(':scope > .cardHeader .cardTitle,:scope > .cardHeader .sectionLabel')?.textContent||'dashboard card').trim();
+}
+function dashboardRowPeers(card){
+ const parent=card?.parentElement;if(!card||!parent||!parent.matches('main.grid'))return card?[card]:[];
+ const top=card.getBoundingClientRect().top;
+ return [...parent.children].filter(peer=>peer.matches('.card')&&!peer.classList.contains('cardExpanded')&&Math.abs(peer.getBoundingClientRect().top-top)<8);
+}
+function syncDashboardCaret(card){
+ const caret=card.querySelector(':scope > .cardHeader .cardCollapseCaret');if(!caret)return;
+ if(card.classList.contains('cardExpanded')){
+  caret.textContent='✕';caret.setAttribute('aria-label','Close '+dashboardCardTitle(card)+' large view');
+  caret.setAttribute('aria-expanded','true');return;
+ }
+ const collapsed=card.classList.contains('cardCollapsed');
+ caret.textContent=collapsed?'⌄':'⌃';
+ caret.setAttribute('aria-label',(collapsed?'Expand row containing ':'Collapse row containing ')+dashboardCardTitle(card));
+ caret.setAttribute('aria-expanded',String(!collapsed));caret.title=(collapsed?'Expand':'Collapse')+' both cards in this row';
+}
+function collapseDashboardRow(card,collapsed){
+ // Determine visible grid peers before their height changes.
+ const peers=dashboardRowPeers(card);
+ for(const peer of peers){peer.classList.toggle('cardCollapsed',collapsed);syncDashboardCaret(peer);}
+ refreshCollapsedSummaries();
+}
+function collapsedCardMetrics(card){
+ const val=id=>$(id)?.textContent?.trim()||'';
+ const amount=(label,id)=>{const x=val(id);return x&&x!=='—'?label+' '+x:''};
+ if(card.classList.contains('career'))
+  return [['Active',val('careerLeads')],['Open',val('careerOpen')],['Apps',val('careerApps')]].filter(x=>x[1]&&x[1]!=='—').map(x=>x.join(' '));
+ if(card.classList.contains('financeEntry'))return [amount('Navy','availableCash'),amount('Sequence','upcomingBills')].filter(Boolean);
+ if(card.classList.contains('emailActionCard'))return [val('emailPriorityTab'),val('emailInboxTab')].filter(Boolean);
+ if(card.classList.contains('calendarCard')){const n=card.querySelectorAll('.calendarEvent').length;return n?[n+' listed events']:[];}
+ if(card.id==='bflSection'){const n=card.querySelectorAll('.bflDay').length;return n?[n+' training days']:[];}
+ if(card.classList.contains('countdownStrip')){const n=card.querySelectorAll('.countdownItem').length;return n?[n+' countdowns']:[];}
+ if(card.classList.contains('action')){const m=val('actionChecklistCounts').match(/(\d+)\s+checked recently/i);return m&&Number(m[1])?[m[1]+' checked recently']:[];}
+ return [];
+}
+function refreshCollapsedSummaries(){
+ document.querySelectorAll('main.grid > .card').forEach(card=>{
+  const region=card.querySelector(':scope > .cardHeader .collapsedMetricGroup');if(!region)return;
+  const values=collapsedCardMetrics(card),signature=JSON.stringify(values);
+  if(region.dataset.signature===signature)return;
+  region.dataset.signature=signature;region.replaceChildren();
+  for(const value of values){
+   const button=document.createElement('button');button.type='button';button.className='collapsedMetricBtn';
+   button.textContent=value;button.title='Open '+dashboardCardTitle(card)+' large view';
+   button.setAttribute('aria-label',value+'. Open '+dashboardCardTitle(card)+' large view');
+   button.onclick=e=>{e.preventDefault();e.stopPropagation();expandDashboardCard(card);};
+   region.appendChild(button);
+  }
+ });
+}
 function closeDashboardCard(){
  if(!expandedDashboardCard)return;
  const card=expandedDashboardCard;expandedDashboardCard=null;
  card.classList.remove('cardExpanded');
+ if(card.dataset.returnCollapsed==='true')card.classList.add('cardCollapsed');
+ delete card.dataset.returnCollapsed;
  document.body.classList.remove('cardExpansionOpen');
- const caret=card.querySelector(':scope > .cardHeader .cardCollapseCaret');
- if(caret){caret.textContent='⌃';caret.setAttribute('aria-label','Collapse card');caret.setAttribute('aria-expanded','true');}
+ syncDashboardCaret(card);
  if(card.id==='resumeVaultPanel')renderResumeVault();
  window.scrollTo(0,expandedDashboardScroll);
- caret?.focus({preventScroll:true});
+ card.querySelector(':scope > .cardHeader .cardCollapseCaret')?.focus({preventScroll:true});
 }
 function expandDashboardCard(card){
- if(!card||card.classList.contains('cardCollapsed'))return;
+ if(!card)return;
  if(expandedDashboardCard===card){closeDashboardCard();return;}
  if(expandedDashboardCard)closeDashboardCard();
- expandedDashboardScroll=window.scrollY;expandedDashboardCard=card;
- card.classList.add('cardExpanded');
- document.body.classList.add('cardExpansionOpen');
- const caret=card.querySelector(':scope > .cardHeader .cardCollapseCaret');
- if(caret){caret.textContent='✕';caret.setAttribute('aria-label','Close enlarged card');caret.focus({preventScroll:true});}
- card.scrollTop=0;
+ expandedDashboardScroll=window.scrollY;
+ card.dataset.returnCollapsed=String(card.classList.contains('cardCollapsed'));
+ card.classList.remove('cardCollapsed');expandedDashboardCard=card;
+ card.classList.add('cardExpanded');document.body.classList.add('cardExpansionOpen');
+ syncDashboardCaret(card);card.scrollTop=0;
  if(card.id==='resumeVaultPanel')renderResumeVault();
 }
 function installDashboardCardExpansion(){
- document.querySelectorAll('main .card').forEach(card=>{
-  const header=card.querySelector(':scope > .cardHeader');
-  if(!header)return;
+ document.querySelectorAll('main.grid > .card').forEach(card=>{
+  const header=card.querySelector(':scope > .cardHeader');if(!header)return;
   header.querySelectorAll('.cardExpandBtn').forEach(x=>x.remove());
   if(header.querySelector('.cardCollapseCaret'))return;
-  const caret=document.createElement('button');
-  caret.type='button';caret.className='cardCollapseCaret';caret.textContent='⌃';
-  caret.setAttribute('aria-label','Collapse '+(card.querySelector('.cardTitle')?.textContent||'card'));
-  caret.setAttribute('aria-expanded','true');
-  caret.title='Collapse or expand card';
-  header.appendChild(caret);
+  const metrics=document.createElement('div');metrics.className='collapsedMetricGroup';metrics.setAttribute('aria-label','Section totals');header.appendChild(metrics);
+  const caret=document.createElement('button');caret.type='button';caret.className='cardCollapseCaret';header.appendChild(caret);syncDashboardCaret(card);
   caret.addEventListener('click',e=>{
-   e.stopPropagation();
+   e.preventDefault();e.stopPropagation();
    if(expandedDashboardCard===card){closeDashboardCard();return;}
-   const collapsed=card.classList.toggle('cardCollapsed');
-   caret.textContent=collapsed?'⌄':'⌃';
-   caret.setAttribute('aria-expanded',String(!collapsed));
-   caret.setAttribute('aria-label',(collapsed?'Expand ':'Collapse ')+(card.querySelector('.cardTitle')?.textContent||'card'));
+   collapseDashboardRow(card,!card.classList.contains('cardCollapsed'));
   });
   card.addEventListener('click',e=>{
    if(expandedDashboardCard||card.classList.contains('cardCollapsed')||card.id==='moneySnapshotCard')return;
@@ -4276,6 +4335,7 @@ function installDashboardCardExpansion(){
    expandDashboardCard(card);
   });
  });
+ refreshCollapsedSummaries();
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&expandedDashboardCard&&!document.querySelector('.modal.show,.calendarEventDialog[open]')){e.preventDefault();closeDashboardCard();}
  });
