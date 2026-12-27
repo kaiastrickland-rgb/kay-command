@@ -897,6 +897,41 @@ body.resumeTileOpen{overflow:hidden}
 .card.cardExpanded.action{overflow-x:hidden!important;overflow-y:auto!important}
 .card.cardExpanded.action>.actionBody{height:auto!important;min-height:0!important;flex:0 0 auto!important;overflow:visible!important}
 .card.cardCollapsed.action{height:auto!important;min-height:0!important}
+
+/* Priority first, Inbox second; restrained categories rather than uniform gray labels. */
+.emailActionCard .emailViewTabs{display:flex;align-items:center;gap:7px;padding:1px 0 10px;flex:0 0 auto;border-bottom:1px solid #284451;margin-bottom:8px}
+.emailActionCard .emailViewTab{appearance:none;border:1px solid #34596b;border-radius:10px;background:#0d2431;color:#b7cbd6;min-width:114px;min-height:36px;padding:7px 14px;font-size:12px;font-weight:850;cursor:pointer}
+.emailActionCard .emailViewTab[aria-selected=true]{border-color:#51c8df;background:#144154;color:#f1feff;box-shadow:inset 0 -2px #51c8df}
+.emailActionCard .emailViewTab:hover,.emailActionCard .emailViewTab:focus-visible{border-color:#67d4e7;outline-offset:2px}
+.emailActionCard .emailViewNote{font-size:10.5px;color:#aac6d3;line-height:1.45;padding:1px 2px 7px;flex:0 0 auto}
+.emailActionCard .emailFullInboxLink{display:inline-block;font-size:11px;color:#9ee4f5;padding:8px 2px 1px;text-decoration:underline;text-underline-offset:3px;font-weight:800;flex:0 0 auto}
+.emailActionCard .emailFullInboxLink[hidden]{display:none!important}
+.emailActionCard .emailMessageCopy{min-width:0}
+.emailActionCard .emailRow{--mail-accent:#94b5c9;border-left:3px solid var(--mail-accent)!important;gap:10px}
+.emailActionCard .emailTag{color:var(--mail-accent);border-color:color-mix(in srgb,var(--mail-accent) 55%,#2a3f4a);background:transparent;font-size:9px;letter-spacing:.01em;padding:4px 7px}
+.emailActionCard [data-email-category="security"]{--mail-accent:#ff9b9b}
+.emailActionCard [data-email-category="legal"]{--mail-accent:#f4a3b8}
+.emailActionCard [data-email-category="finance"]{--mail-accent:#efc677}
+.emailActionCard [data-email-category="billing"]{--mail-accent:#ffae83}
+.emailActionCard [data-email-category="medical"]{--mail-accent:#d3b4ff}
+.emailActionCard [data-email-category="account"]{--mail-accent:#89c9f6}
+.emailActionCard [data-email-category="career"]{--mail-accent:#92e5af}
+.emailActionCard [data-email-category="business"]{--mail-accent:#7dd8c9}
+.emailActionCard [data-email-category="appointment"]{--mail-accent:#d0bbf8}
+.emailActionCard [data-email-category="household"]{--mail-accent:#a5dabc}
+.emailActionCard [data-email-category="support"]{--mail-accent:#a3c7f5}
+.emailActionCard [data-email-category="primary"]{--mail-accent:#8dc8f5}
+.emailActionCard [data-email-category="updates"]{--mail-accent:#b6c5e6}
+.emailActionCard [data-email-category="promotions"]{--mail-accent:#8499a8}
+.emailActionCard [data-email-category="social"]{--mail-accent:#85dbc4}
+.emailActionCard [data-email-category="forums"]{--mail-accent:#d0b1eb}
+.emailActionCard .emailRow.emailRead .emailDot{opacity:.17;box-shadow:none}
+.emailActionCard .emailRow.emailRead .emailSubject{font-weight:680;color:#c7d7df}
+.emailActionCard .emailList{min-height:0}
+.card.cardExpanded.emailActionCard .emailViewTabs{position:sticky;top:79px;z-index:4;background:#0b1d28;padding-top:8px}
+.card.cardExpanded.emailActionCard .emailViewNote{margin-top:4px}
+@media(max-width:620px){.emailActionCard .emailViewTab{min-width:0;flex:1 1 50%;font-size:12px}.card.cardExpanded.emailActionCard .emailViewTabs{position:relative;top:auto}}
+
 </style>
 <link rel="stylesheet" href="/paydays.css">
 </head>
@@ -1050,6 +1085,10 @@ body.resumeTileOpen{overflow:hidden}
         <span id="gmailBadge" class="badge">LIVE</span>
       </div>
       <div class="trioBody">
+        <div class="emailViewTabs" role="tablist" aria-label="Email display">
+          <button type="button" id="emailPriorityTab" class="emailViewTab" role="tab" aria-selected="true" aria-controls="emailActionList" data-email-view="priority">Priority</button>
+          <button type="button" id="emailInboxTab" class="emailViewTab" role="tab" aria-selected="false" aria-controls="emailActionList" data-email-view="inbox">Inbox</button>
+        </div>
         <div class="emailSummaryRow">
           <div class="emailMiniStats">
             <span class="emailMiniStat"><b id="unreadCount">—</b> unread</span>
@@ -1057,9 +1096,11 @@ body.resumeTileOpen{overflow:hidden}
           </div>
           <div id="gmailSync" class="emailRefresh">Last pull —</div>
         </div>
-        <div id="emailActionList" class="emailList">
-          <div class="emailEmpty">Loading important unread email…</div>
+        <div class="emailViewNote" id="emailViewNote" role="status" aria-live="polite"></div>
+        <div id="emailActionList" class="emailList" role="tabpanel" aria-label="Priority emails">
+          <div class="emailEmpty">Loading priority mail…</div>
         </div>
+        <a id="emailFullInboxLink" class="emailFullInboxLink" href="https://mail.google.com/mail/u/?authuser=kaiastrickland%40gmail.com#inbox" target="_blank" rel="noopener noreferrer" hidden>Open complete Gmail Inbox ↗</a>
       </div>
     </section>
 
@@ -1574,7 +1615,7 @@ async function importResumeFiles(files,jobId=null){
  alert('Uploaded '+saved+' résumé(s).'+(unmatched.length?'\nUnmatched: '+unmatched.slice(0,6).join(', '):'')+(fail.length?'\nErrors: '+fail.slice(0,6).join('; '):''));
 }
 
-let state={tasks:[],fieldyQueue:[],meetings:[],meetingsLoadError:null,projects:[],briefs:[],sources:[],jobs:[],resumeDocs:[],plans:[],planTasks:[],milestones:[],risks:[],decisions:[],financePayments:[],financeAccounts:[],financeAlerts:[],emailActions:[],creditGoals:[],creditAccounts:[],creditSnapshots:[],cigars:[],wines:[],icloudEvents:[],icloudStatus:'',user:null},activeTaskId=null,activeJobId=null,currentJobLane=null,activeProjectId=null,activeFinancePaymentId=null,activeCreditAccountId=null;
+let state={tasks:[],fieldyQueue:[],meetings:[],meetingsLoadError:null,projects:[],briefs:[],sources:[],jobs:[],resumeDocs:[],plans:[],planTasks:[],milestones:[],risks:[],decisions:[],financePayments:[],financeAccounts:[],financeAlerts:[],emailActions:[],inboxMessages:[],inboxLoadError:null,creditGoals:[],creditAccounts:[],creditSnapshots:[],cigars:[],wines:[],icloudEvents:[],icloudStatus:'',user:null},activeTaskId=null,activeJobId=null,currentJobLane=null,activeProjectId=null,activeFinancePaymentId=null,activeCreditAccountId=null;
 const esc=(v='')=>String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
 /* Kay Résumés: actual saved document contents, not one filename per job. */
@@ -2156,7 +2197,7 @@ function startRealtimeSync(){
 async function loadAll(){
  if(!await ensureAuth())return;
  $('liveBar').textContent='● Syncing live data…';
- const [p,t,b,s,j,pl,pt,ms,rs,ds,fp,fa,fal,ea,cg,ca,cs,ci,wi,rd,fq,mt]=await Promise.all([
+ const [p,t,b,s,j,pl,pt,ms,rs,ds,fp,fa,fal,ea,cg,ca,cs,ci,wi,rd,fq,mt,im]=await Promise.all([
   supabase.from('kay_projects').select('*').order('created_at',{ascending:true}),
   supabase.from('kay_tasks').select('*').order('is_done',{ascending:true}).order('due_date',{ascending:true,nullsFirst:false}),
   supabase.from('kay_briefs').select('*').order('created_at',{ascending:false}).limit(8),
@@ -2179,10 +2220,11 @@ async function loadAll(){
    supabase.from('kay_resume_documents').select('*').order('updated_at',{ascending:false}),
    supabase.from('kay_fieldy_events').select('status').in('status',['received','needs_review']),
     // Same saved meeting registry and 300-record ordering used by Meeting Library.
-    supabase.from('kay_meetings').select('id,meeting_category,started_at,created_at').eq('user_id',state.user.id).order('started_at',{ascending:false}).limit(300)
+    supabase.from('kay_meetings').select('id,meeting_category,started_at,created_at').eq('user_id',state.user.id).order('started_at',{ascending:false}).limit(300),
+    supabase.from('kay_inbox_messages').select('message_id,thread_id,sender,subject,snippet,category,display_url,is_unread,email_ts,last_seen_at').eq('user_id',state.user.id).order('email_ts',{ascending:false}).limit(100)
  ]);
  if(p.error||t.error||b.error){$('liveBar').textContent='● Data load error';throw new Error(p.error?.message||t.error?.message||b.error?.message)}
- state.projects=p.data||[];state.tasks=t.data||[];state.briefs=b.data||[];state.sources=s.error?[]:(s.data||[]);state.jobs=j?.error?[]:(j?.data||[]);state.resumeDocs=rd?.error?[]:(rd?.data||[]);state.fieldyQueue=fq?.error?[]:(fq?.data||[]);state.meetingsLoadError=mt?.error?.message||null;if(!mt?.error)state.meetings=mt?.data||[];state.plans=pl?.error?[]:(pl?.data||[]);state.planTasks=pt?.error?[]:(pt?.data||[]);state.milestones=ms?.error?[]:(ms?.data||[]);state.risks=rs?.error?[]:(rs?.data||[]);state.decisions=ds?.error?[]:(ds?.data||[]);state.financePayments=fp?.error?[]:(fp?.data||[]);state.financeAccounts=fa?.error?[]:(fa?.data||[]);state.financeAlerts=fal?.error?[]:(fal?.data||[]);state.emailActions=ea?.error?[]:(ea?.data||[]);state.creditGoals=cg?.error?[]:(cg?.data||[]);state.creditAccounts=ca?.error?[]:(ca?.data||[]);state.creditSnapshots=cs?.error?[]:(cs?.data||[]);state.cigars=ci?.error?[]:(ci?.data||[]);state.wines=wi?.error?[]:(wi?.data||[]);
+ state.projects=p.data||[];state.tasks=t.data||[];state.briefs=b.data||[];state.sources=s.error?[]:(s.data||[]);state.jobs=j?.error?[]:(j?.data||[]);state.resumeDocs=rd?.error?[]:(rd?.data||[]);state.fieldyQueue=fq?.error?[]:(fq?.data||[]);state.meetingsLoadError=mt?.error?.message||null;if(!mt?.error)state.meetings=mt?.data||[];state.plans=pl?.error?[]:(pl?.data||[]);state.planTasks=pt?.error?[]:(pt?.data||[]);state.milestones=ms?.error?[]:(ms?.data||[]);state.risks=rs?.error?[]:(rs?.data||[]);state.decisions=ds?.error?[]:(ds?.data||[]);state.financePayments=fp?.error?[]:(fp?.data||[]);state.financeAccounts=fa?.error?[]:(fa?.data||[]);state.financeAlerts=fal?.error?[]:(fal?.data||[]);state.emailActions=ea?.error?[]:(ea?.data||[]);state.inboxLoadError=im?.error?.message||null;if(!im?.error)state.inboxMessages=im?.data||[];state.creditGoals=cg?.error?[]:(cg?.data||[]);state.creditAccounts=ca?.error?[]:(ca?.data||[]);state.creditSnapshots=cs?.error?[]:(cs?.data||[]);state.cigars=ci?.error?[]:(ci?.data||[]);state.wines=wi?.error?[]:(wi?.data||[]);
  await loadICloudEvents();
  const renderFailures=renderAll();
  renderSyncHealth();
@@ -3155,36 +3197,90 @@ $('financePaymentSave').onclick=async()=>{
  openFinance();
 };
 
+/* Two distinct email feeds:
+   PRIORITY = saved unread/actionable queue; INBOX = recent private Gmail mirror.
+   Do not represent the recent mirror as the complete Gmail account. */
+let emailActiveView='priority';
+const emailCategoryPalette={
+ security:'security',privacy:'security',legal:'legal',
+ billing:'billing',bill:'billing',bills:'billing',
+ finance:'finance',financial:'finance',payments:'finance','credit monitoring':'finance',
+ medical:'medical',health:'medical',appointment:'appointment',
+ account:'account',career:'career',jobs:'career',
+ business:'business',support:'support',household:'household',family:'household',
+ primary:'primary',promotions:'promotions',updates:'updates',social:'social',forums:'forums'
+};
+function emailCategoryInfo(raw){
+ const value=String(raw||'').trim();
+ const key=emailCategoryPalette[value.toLowerCase()]||'other';
+ const display=key==='billing'?'Billing':key==='medical'?'Health':key==='security'?'Security':key==='finance'?'Finance':
+   key==='account'?'Account':key==='appointment'?'Appointment':key==='business'?'Business':key==='career'?'Career':
+   key==='support'?'Support':key==='household'?'Household':key==='legal'?'Legal':key==='primary'?'Primary':
+   key==='promotions'?'Promotions':key==='updates'?'Updates':key==='social'?'Social':key==='forums'?'Forums':
+   value||'Other';
+ return {key,display};
+}
+function emailMessageMarkup(e,kind){
+ const urgency=String(e.urgency||'');
+ const dotClass=kind==='inbox'?(e.is_unread?'':' read'):/urgent|critical/i.test(urgency)?' urgent':/high|important/i.test(urgency)?' important':'';
+ const when=e.email_ts?new Date(e.email_ts).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+ const cat=emailCategoryInfo(e.category);
+ const subject=esc(e.subject||'Untitled email');
+ const url=String(e.display_url||'');
+ const link=/^https:\/\/mail\.google\.com\//i.test(url)
+  ?'<a class="emailSubject" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+subject+'</a>'
+  :'<span class="emailSubject">'+subject+'</span>';
+ const readClass=kind==='inbox'&&!e.is_unread?' emailRead':'';
+ return '<div class="emailRow'+readClass+'" data-email-category="'+cat.key+'">'+
+  '<span class="emailDot'+dotClass+'" aria-hidden="true"></span>'+
+  '<div class="emailMessageCopy">'+
+   '<div class="emailSender">'+esc(e.sender||'Email')+(when?' · '+esc(when):'')+'</div>'+
+   link+'<div class="emailSnippet">'+esc(e.snippet||'')+'</div>'+
+  '</div>'+
+  '<span class="emailTag">'+esc(cat.display)+'</span>'+
+ '</div>';
+}
+function setEmailView(view){
+ emailActiveView=view==='inbox'?'inbox':'priority';
+ renderInbox();
+}
+$('emailPriorityTab').onclick=e=>{e.stopPropagation();setEmailView('priority');};
+$('emailInboxTab').onclick=e=>{e.stopPropagation();setEmailView('inbox');};
 function renderInbox(){
- const g=source('Gmail'),d=(g&&typeof g.details==='object')?g.details:{};
- const unread=d.unread_count??d.inbox_unread??d.unread;
- const rows=(state.emailActions||[]).filter(x=>x.is_unread!==false).sort((a,b)=>(Number(a.priority_rank||999)-Number(b.priority_rank||999)) || (new Date(b.email_ts||0)-new Date(a.email_ts||0)));
+ const gmail=source('Gmail'),info=gmail&&typeof gmail.details==='object'?gmail.details:{};
+ const preview=source('Gmail Inbox Preview'),previewMeta=preview&&typeof preview.details==='object'?preview.details:{};
+ const priorityRows=(state.emailActions||[]).filter(x=>x.is_unread!==false)
+   .sort((a,b)=>Number(a.priority_rank??999)-Number(b.priority_rank??999)||
+    (new Date(b.email_ts||0)-new Date(a.email_ts||0)));
+ const inboxRows=(state.inboxMessages||[]).slice().sort((a,b)=>new Date(b.email_ts||0)-new Date(a.email_ts||0));
  const gmailFresh=sourceFreshness('Gmail',120);
- $('gmailBadge').textContent=gmailFresh.current?'LIVE':gmailFresh.status==='reconciling'?'PARTIAL':'STALE';
- $('unreadCount').textContent=(unread!==null&&unread!==undefined)?Number(unread).toLocaleString():'—';
- $('priorityCount').textContent=rows.length || d.priority_alerts || d.priority_count || '0';
- $('gmailSync').textContent='Gmail '+syncAgeLabel(gmailFresh)+(d.action_reconciliation==='pending'?' · Action list awaiting reconciliation':'');
-
- const list=$('emailActionList');
- if(!list)return;
- if(!rows.length){
-   list.innerHTML='<div class="emailEmpty">No important unread emails right now. ✨</div>';
-   return;
+ $('gmailBadge').textContent=emailActiveView==='priority'
+  ?(gmailFresh.current?'LIVE':gmailFresh.status==='reconciling'?'PARTIAL':'STALE')
+  :(state.inboxLoadError?'CHECK':'PREVIEW');
+ const unread=info.unread_count??info.inbox_unread??previewMeta.inbox_unread??null;
+ $('unreadCount').textContent=unread===null?'—':Number(unread).toLocaleString();
+ $('priorityCount').textContent=priorityRows.length.toLocaleString();
+ const isInbox=emailActiveView==='inbox';
+ $('emailPriorityTab').setAttribute('aria-selected',String(!isInbox));
+ $('emailInboxTab').setAttribute('aria-selected',String(isInbox));
+ const list=$('emailActionList'),link=$('emailFullInboxLink'),note=$('emailViewNote');
+ list.setAttribute('aria-label',isInbox?'Recent Gmail Inbox messages':'Priority messages needing attention');
+ link.hidden=!isInbox;
+ if(!isInbox){
+  $('gmailSync').textContent='Gmail '+syncAgeLabel(gmailFresh);
+  note.textContent='Needs attention · unread actions, security, finances, deadlines, health and replies. Promotions excluded.';
+  list.innerHTML=priorityRows.length?priorityRows.map(e=>emailMessageMarkup(e,'priority')).join(''):
+   '<div class="emailEmpty">No currently saved priority emails. ✨</div>';
+ }else{
+  const total=Number(previewMeta.inbox_total||0),saved=inboxRows.length;
+  const last=preview?.last_sync_at?new Date(preview.last_sync_at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'not yet synced';
+  $('gmailSync').textContent='Recent Inbox snapshot · '+last;
+  note.textContent=state.inboxLoadError?'Inbox preview unavailable: '+state.inboxLoadError:
+   saved+' recent messages saved'+(total?' of '+total.toLocaleString()+' in Gmail':'')+
+   ' · Read and unread · Full Inbox opens in Gmail';
+  list.innerHTML=inboxRows.length?inboxRows.map(e=>emailMessageMarkup(e,'inbox')).join(''):
+   '<div class="emailEmpty">No recent Inbox messages are synced yet. Open the full Gmail Inbox below.</div>';
  }
- list.innerHTML=rows.map(e=>{
-   const urgency=String(e.urgency||'Important');
-   const dotClass=/urgent/i.test(urgency)?'urgent':(/important/i.test(urgency)?'important':'');
-   const when=e.email_ts?new Date(e.email_ts).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-   return `<div class="emailRow">
-     <span class="emailDot ${dotClass}"></span>
-     <div style="min-width:0">
-       <div class="emailSender">${esc(e.sender||'Email')}${when?` · ${esc(when)}`:''}</div>
-       <a class="emailSubject" href="${esc(e.display_url||'#')}" target="_blank" rel="noopener noreferrer">${esc(e.subject||'Open email')}</a>
-       <div class="emailSnippet">${esc(e.snippet||'')}</div>
-     </div>
-     <span class="emailTag">${esc(e.category||urgency)}</span>
-   </div>`;
- }).join('');
 }
 async function loadICloudEvents(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
