@@ -13,12 +13,15 @@ export function recalibrate(periods,accounts,record){
   for(const p of periods){
     const lines={},targets={},holdback={},adjustments=[];
     const originalBills=cents(p.bills);
+    const funding=p.plannedFunding;
+    const fundingValid=!funding||(funding.status==='conditional'&&Number.isFinite(funding.amount)&&Number.isFinite(funding.allocation)&&cents(funding.amount)>0&&cents(funding.allocation)>=0&&cents(funding.allocation)<=cents(funding.amount)&&accounts.some(a=>a.id===funding.to));
+    const topup=funding&&fundingValid?cents(funding.amount):0;
     for(const a of accounts){
       const line=p.lines[a.id]||{},base=positive(cents(line.amount)),extra=Math.min(base,positive(cents(line.extra)));
       targets[a.id]=base;
       lines[a.id]={a,original:base,originalExtra:extra,originalGap:positive(cents(line.gap)),originalBalance:line.bal,base,extra,amount:base,gap:positive(cents(line.gap)),due:line.due};
     }
-    let adjustmentInvalid=false;
+    let adjustmentInvalid=!fundingValid;
     for(const adj of p.adjustments||[]){
       const requested=cents(adj.amount);
       if(adj.status!=='conditional'||!Object.hasOwn(targets,adj.from)||!Object.hasOwn(targets,adj.to)||adj.from===adj.to||requested<=0||requested>targets[adj.from]){adjustmentInvalid=true;continue}
@@ -27,6 +30,7 @@ export function recalibrate(periods,accounts,record){
       if(!n)continue;
       targets[adj.from]-=n;targets[adj.to]+=n;adjustments.push({...adj,amount:money(n)});
     }
+    if(topup){targets[funding.to]+=cents(funding.allocation);adjustments.push({status:'conditional',to:funding.to,amount:funding.allocation,reason:funding.reason});}
     const fixed=accounts.some(a=>{
       const r=record(p.date,a.id);
       return r?.status==='confirmed'&&cents(r.amount)!==lines[a.id].original || r?.status==='pending'&&cents(r.amount)>lines[a.id].original;
@@ -34,7 +38,7 @@ export function recalibrate(periods,accounts,record){
     if(fixed||adjustments.length||adjustmentInvalid){changed=true;firstChange??=p.date}
     const before=carry;
     const locked=lastLogged&&p.date<=lastLogged||adjustments.length>0;
-    let budget=positive(originalBills+before),fixedUse=0;
+    let budget=positive(originalBills+before+topup),fixedUse=0;
     for(const a of accounts){
       const l=lines[a.id],r=record(p.date,a.id),target=targets[a.id];
       l.target=target;
@@ -98,12 +102,12 @@ export function recalibrate(periods,accounts,record){
       const original=l.original,origExtra=l.originalExtra,originalGap=l.originalGap;
       lines[a.id]={original:money(original),originalExtra:money(origExtra),originalGap:money(originalGap),amount:money(l.amount),extra:money(l.extra),gap:money(l.gap),confirmed:money(l.confirmed),pending:money(l.pending),remaining:money(positive(l.amount-l.confirmed)),difference:money(l.amount-original),projectedBalanceVariance:l.projectedBalanceVariance,projectedBalance:Number.isFinite(l.originalBalance)?money(positive(cents(l.originalBalance)+balanceDelta)):null,openingRemaining:money(positive(opening-openingRevised[a.id])),advanceCredit:money(l.advanceCredit??0)};
     }
-    carry=before+originalBills-revised;
+    carry=before+originalBills+topup-revised;
     const close=cents(p.held)+carry;
     const reserveReduction=positive(-carry);
     const afterNext=positive(reserveReduction-cents(p.nextGoal));
     const saved=positive(cents(p.saved)-afterNext),ahead=positive(cents(p.ahead)-positive(afterNext-cents(p.saved)));
-    const result={date:p.date,changed,openingGap:money(positive(cents(p.uncoveredOpening)+openingVariance)),ahead:money(ahead),saved:money(saved),months:p.ahead>0?Math.max(0,p.months*ahead/cents(p.ahead)):0,adjustments,adjustmentInvalid,originalBills:p.bills,bills:money(revised),remaining:money(remaining),confirmed:money(confirmedTotal),pending:money(pendingTotal),opening:money(cents(p.open)+before),pool:money(cents(p.pool)+before),closing:money(close),cashVariance:money(carry),unassigned:money(positive(carry)),fundingGap:money(positive(-close)),unpaid:money(unpaid),extraDeferred:money(extraDeferred),lines};
+    const result={date:p.date,changed,openingGap:money(positive(cents(p.uncoveredOpening)+openingVariance)),ahead:money(ahead),saved:money(saved),months:p.ahead>0?Math.max(0,p.months*ahead/cents(p.ahead)):0,adjustments,adjustmentInvalid,originalBills:p.bills,bills:money(revised),remaining:money(remaining),confirmed:money(confirmedTotal),pending:money(pendingTotal),opening:money(cents(p.open)+before),pool:money(cents(p.pool)+before+topup),plannedFunding:money(topup),closing:money(close),cashVariance:money(carry),unassigned:money(positive(carry)),fundingGap:money(positive(-close)),unpaid:money(unpaid),extraDeferred:money(extraDeferred),lines};
     byDate.set(p.date,result);
   }
   return {byDate,changed,firstChange};

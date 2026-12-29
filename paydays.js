@@ -168,6 +168,7 @@ export function mount({db,user,historyView,projectView,onClose}) {
    const expected=periods.find(x=>x.date>p.date);
    return `<section class="kp-panel"><div class="kp-kv"><h2>Recalculated plan</h2><span class="kp-warn">Conditional</span></div>
    <div class="kp-cash">${[['Revised allocations',r.bills],['Confirmed bills & provisions',r.confirmed],['Remaining allocation',r.remaining],['Cash vs original reserve',r.cashVariance],['Projected closing cash',r.closing],['Conditional unpaid needs',r.unpaid]].map(([label,v])=>`<div><small>${label}</small><b>${usd(v)}</b></div>`).join('')}</div>
+   ${r.plannedFunding?`<p class="kp-warn">Includes ${usd(r.plannedFunding)} planned extra funding; not confirmed received.</p>`:''}
    ${r.adjustmentInvalid?'<p class="kp-warn">An allocation instruction could not be validated. Review the original plan.</p>':''}
    ${diffs.length?`<div class="kp-scroll"><table><thead><tr><th>Creditor</th><th>Original</th><th>Revised</th><th>Remaining to log</th><th>Projected uncovered*</th></tr></thead><tbody>${diffs.map(a=>`<tr><th>${link(a.url,a.name)}</th><td>${usd(r.lines[a.id].original)}</td><td>${usd(r.lines[a.id].amount)}</td><td>${usd(r.lines[a.id].remaining)}</td><td>${usd(r.lines[a.id].gap)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.fundingGap>0?`<p class="kp-neg">Projected cash shortfall · ${usd(r.fundingGap)}. Do not assume funding is available.</p>`:''}
@@ -243,7 +244,7 @@ export function mount({db,user,historyView,projectView,onClose}) {
  function week(){
    const p=selected,s=summary(p),items=[...accounts,savings];
    const active=items.filter(a=>proposed(p,a)>0||record(p.date,a.id)),rest=items.filter(a=>!active.includes(a));
-   const r=revised(p),cash=[['Opening held',r?.opening??p.open],['Net paycheck',p.pay],['Other income',p.other],['Personal',-p.personal],['Bill cash',r?.pool??p.pool],['Bills & provisions',r?.bills??p.bills],['Closing held',r?.closing??p.held],['Cash variance',r?.cashVariance??p.free]];
+   const r=revised(p),cash=[['Opening held',r?.opening??p.open],['Net paycheck',p.pay],['Other income',p.other],...(r?.plannedFunding?[['Planned extra funding (not received)',r.plannedFunding]]:[]),['Personal',-p.personal],['Bill cash',r?.pool??p.pool],['Bills & provisions',r?.bills??p.bills],['Closing held',r?.closing??p.held],['Cash variance',r?.cashVariance??p.free]];
     return `<article class="kp-panel"><div class="kp-kv"><h2>${p===periods[0]?'Opening period':'Wednesday'} · ${day(p.date)}</h2><button data-action="next">Next payday</button></div>
      ${p===periods[0]?'<p class="kp-meta">December 24 opening period. Log payments made after the opening snapshot.</p>':`<button class="kp-link" data-week="${esc(periods[0].date)}">Open ${day(periods[0].date)} opening period</button>`}
      <button class="kp-link" data-tab="accounts">View all bills &amp; goals</button></article>
