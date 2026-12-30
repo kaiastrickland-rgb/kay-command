@@ -50,3 +50,19 @@ const rr=recalibrate(base2,accounts,advanceRecord);
 assert.equal(rr.byDate.get(base2[0].date).bills,125);
 assert.equal(rr.byDate.get(base2[1].date).lines.a2.amount,35);
 console.log('PASS: same-creditor advance offsets the next projected allocation once');
+
+const topupBase=[
+period('2031-01-01',{a7:line(100,0),a2:line(0,100),c3:line(0,0)}),
+period('2031-01-08',{a7:line(0,100),a2:line(40,60),c3:line(60,0)})
+];
+const rec=(d,id)=>d===topupBase[0].date&&id==='a7'?{status:'confirmed',amount:105}:null;
+const p=topupBase[1];
+p.adjustments=[{status:'conditional',from:'a2',to:'a7',amount:40}];
+p.plannedFunding={status:'conditional',amount:65,allocation:60,to:'a7'};
+const f=recalibrate(topupBase,accounts,rec).byDate.get(p.date);
+assert.equal(f.plannedFunding,65);
+assert.equal(f.pool,160);assert.equal(f.bills,160);assert.equal(f.closing,0);
+assert.equal(f.lines.a7.amount,100);assert.equal(f.lines.a7.gap,0);assert.equal(f.confirmed,0);
+p.plannedFunding={status:'conditional',amount:15,allocation:60,to:'a7'};
+assert.equal(recalibrate(topupBase,accounts,rec).byDate.get(p.date).adjustmentInvalid,true);
+console.log('PASS: conditional top-up offsets prior overage exactly once, funds intended bill, is not paid, rejects invalid input');
